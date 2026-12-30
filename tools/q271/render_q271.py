@@ -422,7 +422,7 @@ POPUP = '''<div id="bpop" class="bpop" hidden>
   </div>
 </div>'''
 
-ONLINE = 'https://2377568565.github.io/Ethan_bay/'
+ONLINE = 'https://dawnlight.abrdns.com/'
 NOJS = f'''<div class="nojs-note" role="note">
   <p><b>你现在是在“预览模式”里阅读</b>（苹果手机在微信里直接点开 HTML 文件时就是这样）。这种模式不运行网页脚本，所以<b>经文弹窗、字号切换、翻页动画</b>不会出现，但所有文字内容仍可完整阅读。</p>
   <p>建议用手机或电脑的浏览器打开此离线 HTML 文件以体验完整交互功能。</p>

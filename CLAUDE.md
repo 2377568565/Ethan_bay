@@ -5,7 +5,7 @@
 
 ## 1. 这是什么
 - 2026 年第 4 季安息日学学课《预言的恩赐》（导言 + 13 课）的逐课研读网站。还有“问题彩蛋”专题文章、提问区、读经打卡、讨论区、账号同步、音乐栏目和朗读录音。
-- 网址：https://2377568565.github.io/Ethan_bay/ 。仓库是 `2377568565/Ethan_bay`，由 GitHub Pages 从分支 `claude/adventist-lesson-analysis-dhqrxg` 的根目录发布，推送后 1–3 分钟上线。
+- 网址：https://dawnlight.abrdns.com/ （已通过 ClouDNS 绑定自定义域名并开启强制 HTTPS；原 GitHub Pages 地址会自动跳转）。仓库是 `2377568565/Ethan_bay`，由 GitHub Pages 从分支 `claude/adventist-lesson-analysis-dhqrxg` 的根目录发布，推送后 1–3 分钟上线。
 - 读者：中国大陆的教会弟兄姐妹。大多用**微信内置浏览器**打开，很多人用**苹果手机**。网址在微信群里分享（有二维码 `lessons/2026-Q4/share-qr.png`），也在安息日学班上投屏。
 - 整理者是用户 Ethan。署名统一为“整理制作 · Ethan（HangZhou_XG）”。二维码图上只留“© 2026 Ethan · 仅供个人学习交流，请勿用于商业用途”。
 

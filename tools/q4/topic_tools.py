@@ -6,7 +6,7 @@ import html, json, os, re, sys, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bible
 
-ONLINE = 'https://2377568565.github.io/Ethan_bay/'
+ONLINE = 'https://dawnlight.abrdns.com/'
 PDF_DIR = 'lessons/2026-Q4/qa/'
 esc = html.escape
 

@@ -422,7 +422,7 @@ def shell(title, desc, body, combined):
 </html>
 '''
 
-ONLINE = 'https://2377568565.github.io/Ethan_bay/'
+ONLINE = 'https://dawnlight.abrdns.com/'
 # 开场画面：网页一开始下载就显示（只靠 HTML 和 CSS），等脚本就绪（html.ready）后淡出。
 # 网页有 1.6 MB，网速慢时要等好几秒，没有它屏幕会是一片空白，大家以为“卡了”。
 BOOT = '''<div id="boot" aria-hidden="true"><div class="bt-in"><p class="bt-k">安息日学研经指引 · 2027年第1季</p><p class="bt-t">重大的启示预言</p>
