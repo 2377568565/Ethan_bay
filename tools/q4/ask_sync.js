@@ -9,7 +9,7 @@ const ADMINS = path.join(ROOT, 'data', 'ask-admins.json');
 const VAULT = path.join(ROOT, 'data', 'vault.json');   // 账号同步的加密数据单独放，平时打开网页的人不用下载
 const OUT = name => path.join(ROOT, 'data', name);
 const TOPIC = process.env.Q4_TOPIC;
-const RELAY = (process.env.Q4_RELAY || 'https://ntfy.sh').replace(/\/+$/, '');
+const RELAY = (process.env.Q4_RELAY || 'https://ntfy.envs.net').replace(/\/+$/, '');
 
 function readJSON(f, d) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } }
 async function fetchText(url) {
@@ -24,7 +24,7 @@ async function busuanziPV() {
     try {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
       const r = await fetch('https://busuanzi.ibruce.info/busuanzi?jsonpCallback=BusuanziCallback_1', { signal: ctl.signal,
-        headers: { Referer: 'https://2377568565.github.io/Ethan_bay/index.html', 'User-Agent': 'Mozilla/5.0' } });
+        headers: { Referer: 'https://dawnlight.abrdns.com/', 'User-Agent': 'Mozilla/5.0' } });
       clearTimeout(t);
       const m = /"site_pv":(\d+)/.exec(await r.text());
       if (m) return +m[1];

@@ -697,7 +697,7 @@ def qa_article(it, tail):
 # 新消息先投到公开中转站 ntfy（免注册），GitHub 定时任务（.github/workflows/ask-sync.yml）验签后写进仓库。
 # 管理员名单在 data/ask-admins.json。
 ASK_TOPIC = 'q4ask-c656a4ca18696d0b'
-ASK_RELAY = 'https://ntfy.sh'
+ASK_RELAY = 'https://ntfy.envs.net'
 PINIC = ('<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11A6.5 6.5 0 0 1 18.5 10c0 4.8-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'
          '<circle cx="12" cy="10" r="2.4" fill="currentColor"/></svg>')
 PENIC = ('<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L9 18z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'

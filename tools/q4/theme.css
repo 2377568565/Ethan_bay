@@ -523,6 +523,15 @@ html.wopen .mplayer[hidden]{display:none}
   .hconf{place-items:end center;padding:0}
   .hconf-card,.rsheet .hconf-card,.locsheet .hconf-card{width:100%;max-width:none;border-radius:24px 24px 0 0;border-bottom:0;padding-top:28px;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateY(100%);opacity:1;transition:transform .38s var(--ease)}
   .rsheet .hconf-card{padding:0;max-height:88vh;max-height:88dvh}
+  .acctsheet .hconf-card{max-height:92vh;max-height:92dvh}
+  .acctsheet .rs-body{padding:22px 20px calc(16px + env(safe-area-inset-bottom,0px))}
+  .acctsheet .ac-lead,.acctsheet .ac-k{margin:4px 0 8px;font-size:.86rem;line-height:1.55}
+  .acctsheet .ac-f label{margin:8px 0 0}
+  .acctsheet .ac-f input[type=password],.acctsheet .ac-f input:not([type]),.acctsheet .ac-f input[type=text]{min-height:42px;padding:8px 12px}
+  .acctsheet .ac-show{margin:8px 0 0!important}
+  .acctsheet .ac-msg{min-height:1.2em;margin:6px 0;font-size:.86rem}
+  .acctsheet .ac-go{min-height:44px}
+  .acctsheet .ac-tip{margin:8px 0 0;font-size:.8rem;line-height:1.55}
   .rsheet .rs-body{padding-top:26px;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
   .hconf.open .hconf-card{transform:none}
   .bpop-card{border-radius:24px 24px 0 0;border-bottom:0}
