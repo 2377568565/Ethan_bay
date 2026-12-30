@@ -1,5 +1,5 @@
 const C_SITE = 'q4-site-v1';
-const C_PAGE = 'q4-pages-v1';
+const C_PAGE = 'q4-pages-v2';
 const KEEP = [C_SITE, C_PAGE];
 
 self.addEventListener('install', function() {

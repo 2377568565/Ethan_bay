@@ -64,36 +64,42 @@ var q4keep=(function(){
 (function(){
   function get(k){try{return localStorage.getItem('q4:'+k);}catch(e){return null;}}
   function set(k,v){try{localStorage.setItem('q4:'+k,v);return true;}catch(e){return false;}}
-  document.querySelectorAll('.acts input[data-k]').forEach(function(el){
-    if(get(el.dataset.k)==='1')el.checked=true;
-    el.addEventListener('change',function(){set(el.dataset.k,el.checked?'1':'0');});
-  });
-  document.querySelectorAll('.my textarea[data-k]').forEach(function(el){
-    var v=get(el.dataset.k); if(v){el.value=v;var d=el.closest('details');if(d)d.open=true;}
-    var note=el.parentNode.querySelector('.saved'),t;
-    el.addEventListener('input',function(){clearTimeout(t);t=setTimeout(function(){if(note)note.textContent=set(el.dataset.k,el.value)?'已保存在本机':'此浏览器无法保存';},400);});
-  });
+  var CUR_PRE='q271l',LID_RE=/^(?:q\d{3})?l\d+$/;
+  function bindInputs(root){
+    (root||document).querySelectorAll('.acts input[data-k]').forEach(function(el){
+      if(el._q4b)return;el._q4b=1;
+      if(get(el.dataset.k)==='1')el.checked=true;
+      el.addEventListener('change',function(){set(el.dataset.k,el.checked?'1':'0');});
+    });
+    (root||document).querySelectorAll('.my textarea[data-k]').forEach(function(el){
+      if(el._q4b)return;el._q4b=1;
+      var v=get(el.dataset.k); if(v){el.value=v;var d=el.closest('details');if(d)d.open=true;}
+      var note=el.parentNode.querySelector('.saved'),t;
+      el.addEventListener('input',function(){clearTimeout(t);t=setTimeout(function(){if(note)note.textContent=set(el.dataset.k,el.value)?'已保存在本机':'此浏览器无法保存';},400);});
+    });
+  }
+  bindInputs(document);
 
-  /* ---------- 按设备日期：本周学课 / 今日 / 安息日课堂 ---------- */
+  /* ---------- 按设备日期：本周学课 / 今日 / 安息日课堂（2027年第1季：2026-12-26 起） ---------- */
   var KEYS=['sab','sun','mon','tue','wed','thu','fri'],DN=['安息日','星期日','星期一','星期二','星期三','星期四','星期五'],NL=13;
-  var START=new Date(2026,8,26,12),now=new Date(),fake=/[?&]today=(\d{4})-(\d{1,2})-(\d{1,2})/.exec(location.search);
+  var START=new Date(2026,11,26,12),now=new Date(),fake=/[?&]today=(\d{4})-(\d{1,2})-(\d{1,2})/.exec(location.search);
   if(fake)now=new Date(+fake[1],+fake[2]-1,+fake[3],12);
   var today=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12),diff=Math.round((today-START)/864e5);
   // 第N课的学习周：从学课目录上的起始日（安息日下午）一直到下一个安息日（安息日学课堂那一天）
   var NO=(diff>=0&&diff<=7*NL)?(diff===0?1:Math.floor((diff-1)/7)+1):0,dd=NO?diff-7*(NO-1):-1;
-  var D={no:NO,before:diff<0,after:diff>7*NL,sabbath:dd===7,next:(dd===7&&NO<NL)?NO+1:0,m:today.getMonth()+1,d:today.getDate()};
+  var D={no:NO,pre:CUR_PRE,before:diff<0,after:diff>7*NL,sabbath:dd===7,next:(dd===7&&NO<NL)?NO+1:0,m:today.getMonth()+1,d:today.getDate()};
   D.key=NO?(dd===7?'sum':KEYS[dd]):null; D.dn=['星期日','星期一','星期二','星期三','星期四','星期五','安息日'][today.getDay()];
   window.Q4Today=D;
-  if(D.no&&document.getElementById('l'+D.no)){
-    var pre='l'+D.no+'-';
+  if(D.no&&document.getElementById(CUR_PRE+D.no)){
+    var pre=CUR_PRE+D.no+'-';
     document.querySelectorAll('a[href="#'+pre+D.key+'"],a[href="#'+pre+'yw-'+D.key+'"]').forEach(function(a){if(a.closest('.nav'))a.classList.add('today');});
     [pre+D.key,pre+'yw-'+D.key].forEach(function(id){
       var w=document.querySelector('#'+id+' .when');
       if(w){var s=document.createElement('span');s.className='todaytag';s.textContent='✦ 今天';w.appendChild(s);}
     });
   }
-  document.querySelectorAll('.card[href]').forEach(function(c){
-    var n=+c.getAttribute('href').slice(2);
+  document.querySelectorAll('.tl[data-q="q271"] .card[data-no]').forEach(function(c){
+    var n=+c.dataset.no;
     if(D.no&&n===D.no){c.classList.add('now');var w=c.querySelector('.wk');if(w)w.hidden=false;}
     if(D.next&&n===D.next){c.classList.add('class-today');var g=c.querySelector('.ctag');if(g)g.hidden=false;}
   });
@@ -172,15 +178,19 @@ var q4keep=(function(){
     if(!e.isIntersecting||Date.now()<navLock)return; var a=linkFor[e.target.id]; if(!a)return;
     mark(a);
   });},{rootMargin:'-15% 0px -75% 0px'}):null;
-  document.querySelectorAll('.nav a[href^="#"]').forEach(function(a){
-    var id=a.getAttribute('href').slice(1),t=document.getElementById(id);
-    if(t){linkFor[id]=a;if(io)io.observe(t);}
-  });
-  // 课首（大标题、存心节、本课精要）也算“六”（安息日）：在本课最上面时，指示条停在“六”
-  document.querySelectorAll('main .masthead').forEach(function(m){
-    var lay=m.closest('.layout'),a=lay&&lay.querySelector('.navrow[data-row="yw"] a[href$="-yw-sab"]');if(!a)return;
-    if(!m.id)m.id=(m.closest('.lesson')||{id:'p'}).id+'-top';linkFor[m.id]=a;if(io)io.observe(m);
-  });
+  function bindNav(root){
+    (root||document).querySelectorAll('.nav a[href^="#"]').forEach(function(a){
+      var id=a.getAttribute('href').slice(1),t=document.getElementById(id);
+      if(t&&!linkFor[id]){linkFor[id]=a;if(io)io.observe(t);}
+    });
+    (root||document).querySelectorAll('main .masthead').forEach(function(m){
+      var lay=m.closest('.layout'),a=lay&&lay.querySelector('.navrow[data-row="yw"] a[href$="-yw-sab"]');if(!a)return;
+      if(!m.id)m.id=(m.closest('.lesson')||{id:'p'}).id+'-top';
+      if(!linkFor[m.id]){linkFor[m.id]=a;if(io)io.observe(m);}
+    });
+  }
+  bindNav(document);
+  window.addEventListener('q4:hydrate',function(){bindInputs(document);bindNav(document);});
   /* ---------- 原文 ⇄ 解读：远距离跳转用“翻页”，近距离平滑滚动 ---------- */
   var reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,page=document.querySelector('.page');
   function flash(t){
@@ -216,15 +226,64 @@ var q4keep=(function(){
 
   if(!document.body.classList.contains('combined'))return;
 
-  /* ---------- 全季合集：路由 ---------- */
+  /* ---------- 全季合集：路由 + 往季(2026 Q4)按需懒加载 + 双季度切换 ---------- */
   var home=document.getElementById('home'),cur=null,W=document.getElementById('welcome');
   var T0=document.title;
+  var q264Done=false,q264P=null;
+  function ensureQ4(){
+    if(q264Done||!window.Q4_LAZY_Q264)return Promise.resolve();
+    var m0=document.querySelector('#l0 > .layout > main');
+    if(m0&&m0.children.length>0){q264Done=true;return Promise.resolve();}
+    if(!q264P){
+      q264P=q4keep.get(window.Q4_LAZY_Q264,'text').then(function(txt){
+        var L=JSON.parse(txt);
+        for(var id in L){var mn=document.querySelector('#'+id+' > .layout > main');if(mn)mn.innerHTML=L[id];}
+        q264Done=true;
+        try{window.dispatchEvent(new CustomEvent('q4:hydrate',{detail:'q264'}));}catch(e){}
+      }).catch(function(e){q264P=null;throw e;});
+    }
+    return q264P;
+  }
+  window.Q4EnsureQ4=ensureQ4;
+
+  // #home 顶部双季度切换（2027 Q1 ⇄ 2026 Q4）
+  function setQuarterTab(q){
+    if(!home)return;
+    home.querySelectorAll('.qtab[data-qtab]').forEach(function(b){
+      var on=b.dataset.qtab===q;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');
+    });
+    home.querySelectorAll('.qpanel[data-qpanel]').forEach(function(p){p.hidden=p.dataset.qpanel!==q;});
+    try{sessionStorage.setItem('q4:qtab',q);}catch(e){}
+    if(q==='q264')ensureQ4().catch(function(){});
+  }
+  if(home){
+    home.addEventListener('click',function(e){
+      var b=e.target.closest('.qtab[data-qtab]');if(!b)return;
+      setQuarterTab(b.dataset.qtab);
+    });
+    try{var sq=sessionStorage.getItem('q4:qtab');if(sq==='q264')setQuarterTab('q264');}catch(e){}
+  }
+
   function route(){
-    var h=decodeURIComponent(location.hash.slice(1)),m=/^(l\d+|qa\d*|ask|music|bible|health|h\d+)(?:-|$)/.exec(h);
-    // 独立网页的问题彩蛋（#qa3 等）在浮层里打开，下面垫着问题彩蛋列表；健康栏目的文章（#h1 等，2026-10-26）下面垫着健康列表
+    var h=decodeURIComponent(location.hash.slice(1)),m=/^((?:q\d{3})?l\d+|qa\d*|ask|music|bible|health|h\d+)(?:-|$)/.exec(h);
+    // 独立网页的问题彩蛋（#qa3 等）在浮层里打开，下面垫着问题彩蛋列表；健康栏目的文章（#h1 等）下面垫着健康列表
     var ext=m&&!document.getElementById(m[1])&&document.querySelector('a[data-art="'+m[1]+'"][href$=".html"]');
     var want=(m&&document.getElementById(m[1]))||(ext&&document.getElementById(/^h\d/.test(m[1])?'health':'qa'))||home;
-    if(cur===want)return;
+    if(want&&want.dataset&&want.dataset.q==='q264'&&!q264Done&&window.Q4_LAZY_Q264){
+      var mn=want.querySelector(':scope > .layout > main');
+      if(mn&&!mn.children.length){
+        mn.innerHTML='<p class="q4load">正在加载 2026年第4季《预言的恩赐》学课内容……</p>';
+        ensureQ4().then(function(){
+          var t2=(m&&h!==m[1])?document.getElementById(h):null;
+          if(t2)t2.scrollIntoView();else window.scrollTo(0,0);
+        },function(){mn.innerHTML='<p class="q4load">网络有点慢，加载失败。<a href="" onclick="location.reload();return false" style="color:var(--gold)">点此重试</a></p>';});
+      }
+    }
+    if(cur===want){
+      var tSame=(m&&h!==m[1])?document.getElementById(h):null;
+      if(tSame)tSame.scrollIntoView();
+      return;
+    }
     var first=!cur,t=(m&&h!==m[1])?document.getElementById(h):null;
     document.title=(want.dataset&&want.dataset.title)||T0;
     var de=document.documentElement,go=function(){ if(t){t.scrollIntoView();}else{window.scrollTo(0,0);} };
@@ -280,14 +339,14 @@ var q4keep=(function(){
       if(el&&(el.id==='welcome'?el.hidden:!el.classList.contains('show'))){var x=el.lastElementChild;if(x)x.getBoundingClientRect();}idle(warmStep,{timeout:2000});};
     setTimeout(function(){idle(warmStep,{timeout:2000});},1500);   // 网页开好 1.5 秒后、手机空闲时再做，不影响打开速度
   }
-  document.querySelectorAll('select[data-go]').forEach(function(s){s.addEventListener('change',function(){location.hash='l'+s.value;});});
+  document.querySelectorAll('select[data-go]').forEach(function(s){s.addEventListener('change',function(){location.hash=CUR_PRE+s.value;});});
   route();
 
   /* ---------- 欢迎页 ---------- */
   if(!W)return;
   var pool=[].slice.call(W.querySelectorAll('.vpool li')),vi=-1;
-  function titleOf(n){var c=document.querySelector('.card[href="#l'+n+'"] .ct');return c?c.textContent:'';}
-  function dayTitle(n,k){var a=document.querySelector('#l'+n+' .navrow[data-row="jd"] a[href="#l'+n+'-'+k+'"] .t');return a?a.textContent:'';}
+  function titleOf(n){var c=document.querySelector('.card[href="#'+CUR_PRE+n+'"] .ct');return c?c.textContent:'';}
+  function dayTitle(n,k){var a=document.querySelector('#'+CUR_PRE+n+' .navrow[data-row="jd"] a[href="#'+CUR_PRE+n+'-'+k+'"] .t');return a?a.textContent:'';}
   function verse(anim){
     if(!pool.length)return;
     var lastV=+(get('wv')||-1),i;
@@ -299,7 +358,7 @@ var q4keep=(function(){
       var r=W.querySelector('.wvr'),a=document.createElement('a');
       var src=document.createElement('span');src.className='wsrc';   // “出自第N课《…》”不拆开换行
       r.appendChild(document.createTextNode('—— '+li.dataset.r+' · '));src.appendChild(document.createTextNode('出自'));
-      a.href='#l'+li.dataset.l;a.textContent='第'+li.dataset.l+'课《'+li.dataset.t+'》';src.appendChild(a);r.appendChild(src);
+      a.href='#'+li.dataset.l;a.textContent='第'+(li.dataset.no||li.dataset.l.replace(/\D+/g,''))+'课《'+li.dataset.t+'》';src.appendChild(a);r.appendChild(src);
     }
     if(anim&&box&&!reduced){box.classList.add('out');setTimeout(function(){put();box.classList.remove('out');},320);}else put();   // 换一节：淡出，再淡入
   }
@@ -312,18 +371,18 @@ var q4keep=(function(){
     if(D.no){
       var T=titleOf(D.no);
       dt.innerHTML=dstr+' · 第 <b>'+D.no+'</b> 课';
-      go.href='#l'+D.no+'-'+(D.key==='sum'?'':'yw-')+D.key;   // 先读当天的学课原文；读完打卡后，需要时再看解读
+      go.href='#'+CUR_PRE+D.no+'-'+(D.key==='sum'?'':'yw-')+D.key;   // 先读当天的学课原文；读完打卡后，需要时再看解读
       if(D.sabbath)btn('今日安息日学课堂','知 · 信 · 行','第'+D.no+'课《'+T+'》· 讨论与背诵');
       else if(D.key==='sab')btn('进入今日学课 · 安息日下午','《'+T+'》','第'+D.no+'课 · 本课导言，先读原文');
       else btn('进入今日学课 · '+D.dn,dayTitle(D.no,D.key)||'《'+T+'》','第'+D.no+'课《'+T+'》');
     }else if(D.before){
-      dt.innerHTML=dstr+' · <b>9月26日</b>开学';
-      go.href='#l0'; btn('本季学课将于 9月26日 开始','先读本季导言','《预言的恩赐》导言与全季总览');
+      dt.innerHTML=dstr+' · <b>12月26日</b>开学';
+      go.href='#'+CUR_PRE+'0'; btn('本季学课将于 12月26日 开始','先读本季导言','《重大的启示预言》导言与全季总览');
     }else{
       dt.innerHTML=dstr+' · 本季已学完';
-      go.href='#home'; btn('本季已经学完','回顾全季十三课','导言 + 13 课');
+      go.href='#home'; btn('本季已经学完','回顾全季十三课','2027 Q1 · 含往季归档');
     }
-    if(D.next){cl.hidden=false;var ca=cl.querySelector('a');ca.href='#l'+D.next+'-yw-sab';ca.textContent='今天下午开始新课：第'+D.next+'课《'+titleOf(D.next)+'》';}
+    if(D.next){cl.hidden=false;var ca=cl.querySelector('a');ca.href='#'+CUR_PRE+D.next+'-yw-sab';ca.textContent='今天下午开始新课：第'+D.next+'课《'+titleOf(D.next)+'》';}
     paintTime();
     verse();
     if(window.Q4Comm)Q4Comm.paint();
@@ -414,9 +473,9 @@ var q4keep=(function(){
     if(id==='ask')shTitle='提问区：读学课有问题，一起来问';
     if(shKind){SH.querySelector('#sh-h').textContent=id==='music'?'分享音乐栏目':'分享这首音乐';if(id==='music')shTitle='音乐：学课之余，听一首诗歌';}
     if(id==='health'){shKind='health';SH.querySelector('#sh-h').textContent='分享健康栏目';shTitle='健康：常见健康问题的科学分析，研究都核对过';}
-    if(/^l\d+-/.test(id)&&pg){   // 学课里的某一天：第2课《先知的呼召》· 星期一 · 以利亚的信息
+    if(/^(?:q\d{3})?l\d+-/.test(id)&&pg){   // 学课里的某一天
       shKind='lesson';var L=pg.closest('.lesson'),dn=pg.querySelector('.when .dn'),h=pg.querySelector('.dayhead h2,.ywtitle');
-      shTitle=((L&&L.dataset.title)||'').replace(/ · 预言的恩赐$/,'')+(dn?' · '+dn.textContent.trim():'')+(h?' · '+h.textContent.trim():'')+(pg.matches('.ywday')?'（学课原文）':'');
+      shTitle=((L&&L.dataset.title)||'').replace(/ · (?:重大的启示预言|预言的恩赐)$/,'')+(dn?' · '+dn.textContent.trim():'')+(h?' · '+h.textContent.trim():'')+(pg.matches('.ywday')?'（学课原文）':'');
       SH.querySelector('#sh-h').textContent='分享这一天的学课';
     }
     SH.querySelector('.sh-t').textContent='“'+shTitle+'”';SH.querySelector('.sh-url').textContent=shUrl;
@@ -1019,7 +1078,7 @@ window.Q4Hub=(function(){
     if(filter==='hot')a.sort(function(x,y){return (y.votes-x.votes)||(ts(y)-ts(x));});
     else if(filter==='all')a.sort(function(x,y){return ((y.pin||0)-(x.pin||0))||(ts(y)-ts(x));});   // 置顶的排在最前
       if(!a.length)return;var b=t.closest('.ask-copyall');
-      var s='【预言的恩赐 · 提问区】共 '+a.length+' 个问题（复制于 '+fmt(Date.now())+'）\n\n'+a.map(function(q,i){return qText(q,i+1);}).join('\n\n');
+      var s='【重大的启示预言 · 提问区】共 '+a.length+' 个问题（复制于 '+fmt(Date.now())+'）\n\n'+a.map(function(q,i){return qText(q,i+1);}).join('\n\n');
       q4copy(s).then(function(ok){flash(b,ok?'✓ 已复制 '+a.length+' 个问题':'复制失败，请重试');});return;
     }
     if(t.closest('.ask-adminbtn')){
@@ -1126,21 +1185,27 @@ window.Q4Hub=(function(){
   document.addEventListener('click',function(e){var a=e.target.closest('a[data-art]');if(a)markArt(a.dataset.art);});
 
   /* ===== 2. 读完打卡 ===== */
-  var CK=/^l\d+-yw-(sab|sun|mon|tue|wed|thu|fri)$/;   // 打卡放在“学课原文”每天的最后；记录仍按 l1-sun 这样的日子
+  var CUR_PRE=(D&&D.pre)||'q271l';
+  var CK=/^(?:q\d{3})?l\d+-yw-(sab|sun|mon|tue|wed|thu|fri)$/;   // 打卡放在“学课原文”每天的最后；记录按 q271l1-sun / l1-sun
   var cheers=['愿主的话成为你脚前的灯、路上的光。（诗119:105）','“你的言语一解开，就发出亮光。”（诗119:130）','“我将你的话藏在心里，免得我得罪你。”（诗119:11）',
     '“人活着不是单靠食物，乃是靠上帝口里所出的一切话。”（太4:4）','“你们要查考圣经。”（约5:39）','“这些人……天天考查圣经。”（徒17:11）'];
-  var days=[].slice.call(document.querySelectorAll('.lesson article.ywday[id],.lesson .day[id]')).filter(function(s){return CK.test(s.id)||/^l\d+-sab$/.test(s.id);});   // 解读的“导言”也有打卡，和原文的安息日下午算同一天
+  var days=[];
   function ckKey(sec){return sec.id.replace('-yw-','-');}
   function mineCk(k){if(get('ck:'+k)==='1')return true;var u=H.uid&&H.uid.slice(0,12);return !!(u&&H.S&&(H.S.checks[k]||[]).indexOf(u)>=0);}
   function nCk(k){return (H.S&&H.S.checks[k]||[]).length;}
   var CK_SHOW=10;   // 一天的打卡人数达到这么多才显示出来
   var CKI='<svg class="ic ck-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19.5 7"/></svg>';   // 打卡按钮上的勾
-  days.forEach(function(sec){
-    var box=el('div','ckin');box.dataset.ck=ckKey(sec);
-    box.innerHTML='<p class="ck-q">这一天的学课读完了吗？</p><button type="button" class="btn solid ck-btn">'+CKI+'<span class="ck-l">读完了，打卡</span></button><p class="ck-n" aria-live="polite"></p><p class="ck-cheer" hidden></p>';
-    var nav=[].slice.call(sec.children).filter(function(x){return x.classList.contains('btnrow');}).pop();   // 放在“查看本日解读 / 下一天原文”按钮的上面
-    sec.insertBefore(box,nav||null);
-  });
+  function mountCk(){
+    days=[].slice.call(document.querySelectorAll('.lesson article.ywday[id],.lesson .day[id]')).filter(function(s){return CK.test(s.id)||/^(?:q\d{3})?l\d+-sab$/.test(s.id);});
+    days.forEach(function(sec){
+      if(sec.querySelector('.ckin'))return;
+      var box=el('div','ckin');box.dataset.ck=ckKey(sec);
+      box.innerHTML='<p class="ck-q">这一天的学课读完了吗？</p><button type="button" class="btn solid ck-btn">'+CKI+'<span class="ck-l">读完了，打卡</span></button><p class="ck-n" aria-live="polite"></p><p class="ck-cheer" hidden></p>';
+      var nav=[].slice.call(sec.children).filter(function(x){return x.classList.contains('btnrow');}).pop();
+      sec.insertBefore(box,nav||null);
+    });
+  }
+  mountCk();
   function paintCk(){
     days.forEach(function(sec){
       var box=sec.querySelector('.ckin');if(!box)return;var k=ckKey(sec),me=mineCk(k),n=Math.max(nCk(k),me?1:0),b=box.querySelector('.ck-btn');
@@ -1166,41 +1231,45 @@ window.Q4Hub=(function(){
   function weekCard(){
     var card=document.querySelector('#welcome .wtogether');if(!card){weekUI();return;}
     var no=D.no;if(!no){card.hidden=true;weekUI();return;}
-    var keys=['sab','sun','mon','tue','wed','thu','fri'],mine=0;   // 只显示自己读完了哪几天，不显示人数
-    keys.forEach(function(x){if(mineCk('l'+no+'-'+x))mine++;});
+    var keys=['sab','sun','mon','tue','wed','thu','fri'],mine=0;
+    keys.forEach(function(x){if(mineCk(CUR_PRE+no+'-'+x))mine++;});
     card.querySelector('.wt-days').innerHTML=daysHtml(no);
-    var msg=card.querySelector('.wt-msg');   // 读了几天上面的进度环已经显示；这里只在还没打卡时提示一句、全读完时鼓励一句
+    var msg=card.querySelector('.wt-msg');
     msg.innerHTML=mine===7?'第'+no+'课七天全部读完了，真好！':mine?'':'读完当天的学课原文，在文末点“读完了，打卡”，这一天就会打上金勾。';msg.hidden=!msg.innerHTML;
     card.hidden=false;
     weekUI();
   }
-  /* 新设计：首页进度环、学课目录（本周卡片、时间线、全季进度）、侧栏本周、导航上读完的日子 */
-  function dayT(n,k){var a=document.querySelector('#l'+n+' .navrow[data-row="jd"] a[href="#l'+n+'-'+k+'"] .t');return a?a.textContent:'';}
+  /* 新设计：首页进度环、学课目录（本周卡片、双季时间线、各自全季进度）、侧栏本周、导航上读完的日子 */
+  function dayT(n,k){var a=document.querySelector('#'+CUR_PRE+n+' .navrow[data-row="jd"] a[href="#'+CUR_PRE+n+'-'+k+'"] .t');return a?a.textContent:'';}
   function daysHtml(no){
     var keys=['sab','sun','mon','tue','wed','thu','fri'],h='';
-    keys.forEach(function(x){var me=mineCk('l'+no+'-'+x);h+='<a class="wt-d'+(me?' me':'')+(D.key===x?' today':'')+'" href="#l'+no+'-yw-'+x+'" title="'+DN[x]+(me?' · 已读完':'')+'"><span class="wt-a">'+AB[x]+'</span><span class="wt-n">'+(me?'✓':'·')+'</span></a>';});
+    keys.forEach(function(x){var me=mineCk(CUR_PRE+no+'-'+x);h+='<a class="wt-d'+(me?' me':'')+(D.key===x?' today':'')+'" href="#'+CUR_PRE+no+'-yw-'+x+'" title="'+DN[x]+(me?' · 已读完':'')+'"><span class="wt-a">'+AB[x]+'</span><span class="wt-n">'+(me?'✓':'·')+'</span></a>';});
     return h;
   }
   var navCk=null;
   function weekUI(){
-    var no=D.no,keys=['sab','sun','mon','tue','wed','thu','fri'],mine=0,all=0,i,n;
-    if(no)keys.forEach(function(x){if(mineCk('l'+no+'-'+x))mine++;});
+    var no=D.no,keys=['sab','sun','mon','tue','wed','thu','fri'],mine=0,i;
+    if(no)keys.forEach(function(x){if(mineCk(CUR_PRE+no+'-'+x))mine++;});
     var ring=document.querySelector('#welcome .wring');
     if(ring){ring.hidden=!no;var fc=ring.querySelector('.fgc');if(fc)fc.style.strokeDashoffset=String(Math.round(169.6*(1-mine/7)*10)/10);var rn=ring.querySelector('.wr-n');if(rn)rn.textContent=mine+'/7';}
-    var href=no?'#l'+no+'-'+(D.key==='sum'?'':'yw-')+D.key:(D.before?'#l0':'#home');
-    // 时间线：读过的天数、哪一课是本周
-    document.querySelectorAll('.tl .card[data-l]').forEach(function(c){
-      var L=+c.dataset.l,li=c.parentNode,cnt=0;
-      for(i=0;i<7;i++)if(L&&mineCk('l'+L+'-'+keys[i]))cnt++;all+=cnt;
-      c.querySelectorAll('.mdots i').forEach(function(d,j){d.classList.toggle('on',j<cnt);});
-      c.classList.toggle('nock',!cnt);if(li&&li.classList)li.classList.toggle('full',cnt===7);   // 七天都打卡了才打勾；过去的课只是“已过”
-      var st=D.after||(no&&L<no)?'done':(L===no||(!no&&D.before&&L===0))?'now':'future';
-      if(li&&li.classList){li.classList.toggle('done',st==='done');li.classList.toggle('now',st==='now');li.classList.toggle('future',st==='future');}
+    var href=no?'#'+CUR_PRE+no+'-'+(D.key==='sum'?'':'yw-')+D.key:(D.before?'#'+CUR_PRE+'0':'#home');
+    // 双季度时间线与各自全季进度条
+    document.querySelectorAll('#home .qpanel').forEach(function(panel){
+      var isCur=panel.dataset.qpanel==='q271',all=0;
+      panel.querySelectorAll('.tl .card[data-l]').forEach(function(c){
+        var lid=c.dataset.l,L=+(c.dataset.no||0),li=c.parentNode,cnt=0;
+        for(i=0;i<7;i++)if(L&&mineCk(lid+'-'+keys[i]))cnt++;
+        all+=cnt;
+        c.querySelectorAll('.mdots i').forEach(function(d,j){d.classList.toggle('on',j<cnt);});
+        c.classList.toggle('nock',!cnt);if(li&&li.classList)li.classList.toggle('full',cnt===7);
+        var st=isCur?(D.after||(no&&L<no)?'done':(L===no||(!no&&D.before&&L===0))?'now':'future'):'done';
+        if(li&&li.classList){li.classList.toggle('done',st==='done');li.classList.toggle('now',st==='now');li.classList.toggle('future',st==='future');}
+      });
+      var se=panel.querySelector('.season');
+      if(se){se.querySelector('.bar i').style.transform='scaleX('+Math.min(1,all/91).toFixed(4)+')';se.querySelector('.s-read').textContent='读完打卡 '+all+' 天';}
     });
-    var se=document.querySelector('#home .season');
-    if(se){se.querySelector('.bar i').style.transform='scaleX('+Math.min(1,all/91).toFixed(4)+')';se.querySelector('.s-read').textContent='读完打卡 '+all+' 天';}
-    // 学课目录：本周卡片
-    var f=document.getElementById('hfeat'),card=no&&document.querySelector('.tl .card[data-l="'+no+'"]');
+    // 学课目录：本周卡片（2027 Q1）
+    var f=document.getElementById('hfeat'),card=no&&document.querySelector('.tl[data-q="q271"] .card[data-no="'+no+'"]');
     if(f){
       if(card){
         f.href=href;f.hidden=false;
@@ -1217,21 +1286,26 @@ window.Q4Hub=(function(){
     if(sw){sw.hidden=!no;if(no&&card){sw.href=href;sw.querySelector('.sw-k').textContent='本周 · 第'+no+'课';sw.querySelector('.sw-t').textContent=card.querySelector('.ct').textContent;
       sw.querySelector('.bar i').style.transform='scaleX('+(mine/7).toFixed(4)+')';
       var mn=window.Q4Week&&Q4Week.total?Math.floor(Q4Week.total()/60):0;sw.querySelector('.sw-m').textContent='已读 '+mine+'/7 天 · 本周 '+mn+' 分钟';}}
-    // 导航：读完打卡的日子打个勾（日子按钮一次找齐记下来；原来每次 91 次全页查找，打开首页要多花约 0.2 秒）
-    if(!navCk){navCk={};document.querySelectorAll('.nav a[href^="#l"]').forEach(function(a){var m=/^#(l\d+)-(?:yw-)?(sab|sun|mon|tue|wed|thu|fri)$/.exec(a.getAttribute('href'));if(m)(navCk[m[1]+'-'+m[2]]=navCk[m[1]+'-'+m[2]]||[]).push(a);});}
+    // 导航：读完打卡的日子打个勾
+    if(!navCk){navCk={};document.querySelectorAll('.nav a[href^="#l"],.nav a[href^="#q"]').forEach(function(a){var m=/^#((?:q\d{3})?l\d+)-(?:yw-)?(sab|sun|mon|tue|wed|thu|fri)$/.exec(a.getAttribute('href'));if(m)(navCk[m[1]+'-'+m[2]]=navCk[m[1]+'-'+m[2]]||[]).push(a);});}
     Object.keys(navCk).forEach(function(k){var me=mineCk(k);navCk[k].forEach(function(a){if(a.classList.contains('ckd')!==me)a.classList.toggle('ckd',me);});});
   }
 
   /* ===== 3. 讨论区：把“写下我的回答”分享给大家 ===== */
-  var notes=[].slice.call(document.querySelectorAll('.lesson .my textarea[data-k]')).filter(function(t){return /^l\d+-(sab|sun|mon|tue|wed|thu|fri)-[qe]\d+$/.test(t.dataset.k);});
-  notes.forEach(function(ta){
-    var box=el('div','dsc');box.dataset.dk=ta.dataset.k;
-    box.innerHTML='<div class="dsc-bar"><button type="button" class="dsc-tg" aria-expanded="false">'+Q4I.chat+'大家的回答</button><button type="button" class="dsc-sh">分享我的回答</button></div>'+
-      '<div class="dsc-form" hidden><label><span>你的称呼（大家看到的名字，不用真名）</span><input class="dsc-name" maxlength="16"></label>'+
-      '<p class="dsc-tip">分享后所有人都能看到这条回答，以及你的称呼和地区（省市）。</p><p class="dsc-btns"><button type="button" class="btn ghost dsc-cancel">取消</button><button type="button" class="btn solid dsc-go">确认分享</button></p></div>'+
-      '<p class="dsc-msg" role="status"></p><div class="dsc-list" hidden></div>';
-    var my=ta.closest('.my');my.parentNode.insertBefore(box,my.nextSibling);
-  });
+  function mountNotes(){
+    var notes=[].slice.call(document.querySelectorAll('.lesson .my textarea[data-k]')).filter(function(t){return /^(?:q\d{3})?l\d+-(sab|sun|mon|tue|wed|thu|fri)-[qe]\d+$/.test(t.dataset.k);});
+    notes.forEach(function(ta){
+      var my=ta.closest('.my');if(my.nextSibling&&my.nextSibling.classList&&my.nextSibling.classList.contains('dsc'))return;
+      var box=el('div','dsc');box.dataset.dk=ta.dataset.k;
+      box.innerHTML='<div class="dsc-bar"><button type="button" class="dsc-tg" aria-expanded="false">'+Q4I.chat+'大家的回答</button><button type="button" class="dsc-sh">分享我的回答</button></div>'+
+        '<div class="dsc-form" hidden><label><span>你的称呼（大家看到的名字，不用真名）</span><input class="dsc-name" maxlength="16"></label>'+
+        '<p class="dsc-tip">分享后所有人都能看到这条回答，以及你的称呼和地区（省市）。</p><p class="dsc-btns"><button type="button" class="btn ghost dsc-cancel">取消</button><button type="button" class="btn solid dsc-go">确认分享</button></p></div>'+
+        '<p class="dsc-msg" role="status"></p><div class="dsc-list" hidden></div>';
+      my.parentNode.insertBefore(box,my.nextSibling);
+    });
+  }
+  mountNotes();
+  window.addEventListener('q4:hydrate',function(){navCk=null;mountCk();mountNotes();paintCk();paintAll();});
   function answersOf(k){return H.S?H.S.answers.filter(function(a){return a.k===k;}):[];}
   function votesOf(id){return (H.S&&H.S.votes[id])||[];}
   function paintDsc(box){
@@ -1346,7 +1420,7 @@ window.Q4Hub=(function(){
   /* ===== 在哪里：给搜索结果、继续阅读用的“第几课 · 星期几” ===== */
   var SEC='section.day,article.ywday,article.qna,section.ov';
   function lessonName(L){
-    var m=/^l(\d+)$/.exec(L.id);if(m){if(m[1]==='0')return '本季导言';var c=document.querySelector('.card[href="#'+L.id+'"] .ct');return '第'+m[1]+'课'+(c?'《'+c.textContent.trim()+'》':'');}
+    var m=/^(?:q\d{3})?l(\d+)$/.exec(L.id);if(m){if(m[1]==='0')return '本季导言';var c=document.querySelector('.card[href="#'+L.id+'"] .ct');return '第'+m[1]+'课'+(c?'《'+c.textContent.trim()+'》':'');}
     if(/^qa\d+$/.test(L.id)){var h=L.querySelector('.qna h1');return '问题彩蛋《'+(h?h.textContent.trim():'')+'》';}
     return L.dataset.title||'';
   }
@@ -1365,7 +1439,7 @@ window.Q4Hub=(function(){
 
   /* ===== 继续上次阅读 ===== */
   var lastSave=0,saveT=null;
-  function cur(){var h=decodeURIComponent(location.hash.slice(1));return /^(l\d+|qa\d+)(-|$)/.test(h);}
+  function cur(){var h=decodeURIComponent(location.hash.slice(1));return /^((?:q\d{3})?l\d+|qa\d+)(-|$)/.test(h);}
   function remember(){
     if(!cur()||de.classList.contains('wopen'))return;
     var y=Math.round(innerHeight*0.35),x=document.elementFromPoint(innerWidth/2,y);if(!x)return;
@@ -1408,6 +1482,7 @@ window.Q4Hub=(function(){
     });
     return IDX;
   }
+  window.addEventListener('q4:hydrate',function(){IDX=null;});
   function snip(t,terms){
     var low=t.toLowerCase(),i=low.indexOf(terms[0]),a=Math.max(0,i-24),s=(a?'…':'')+t.slice(a,a+90)+(a+90<t.length?'…':'');
     var h=esc(s);terms.forEach(function(w){if(!w)return;h=h.replace(new RegExp(esc(w).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),function(m){return '<mark>'+m+'</mark>';});});return h;
@@ -1458,7 +1533,7 @@ window.Q4Hub=(function(){
     var A=null,AT=null;   // AT：每段开始的秒数（和网页段落对得上时才有）
     function media(title){
       if(!('mediaSession' in navigator))return;
-      try{navigator.mediaSession.metadata=new MediaMetadata({title:title,artist:'预言的恩赐 · 学课朗读',album:'2026年第4季安息日学'});
+      try{navigator.mediaSession.metadata=new MediaMetadata({title:title,artist:'重大的启示预言 · 学课朗读',album:'安息日学研经指引'});
         navigator.mediaSession.setActionHandler('play',function(){if(A)A.play();});
         navigator.mediaSession.setActionHandler('pause',function(){if(A)A.pause();});
         navigator.mediaSession.setActionHandler('seekbackward',function(){if(A)A.currentTime=Math.max(0,A.currentTime-10);});
@@ -1546,16 +1621,20 @@ window.Q4Hub=(function(){
       if(!b){b=el('button','btn ttsbtn');b.type='button';b.addEventListener('click',function(){start(root,title);});where.insertBefore(b,where.firstChild);root._tts=b;}
       b.classList.toggle('rec',!!rec);b.innerHTML=(rec?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14" width="4" height="6.5" rx="1.5"/><rect x="16.5" y="14" width="4" height="6.5" rx="1.5"/></svg>听朗读':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>朗读');
     }
-    document.querySelectorAll('section.day').forEach(function(s){
-      var h=s.querySelector('.dayhead'),r=h&&h.querySelector('.btnrow'),w=where(s);if(!h||!w)return;
-      if(!r)r=function(){var x=h.querySelector('.btnrow');if(!x){x=el('p','btnrow');h.appendChild(x);}return x;};
-      SLOTS.push([r,s,w.label+(/^l0-|-sum$/.test(s.id)?'':' · 解读')]);
-    });
-    document.querySelectorAll('article.ywday').forEach(function(s){var r=s.querySelector('.ywhead .btnrow');var w=where(s);if(r&&w)SLOTS.push([r,s,w.label]);});
-    document.querySelectorAll('article.qna').forEach(function(s){var r=s.parentNode.querySelector('.qshare');var w=where(s);var L=s.closest('.lesson');
-      if(r&&w)SLOTS.push([r,s,(L&&L.dataset.title?L.dataset.title.replace(/ · 问题彩蛋$/,''):w.label)]);});
+    function collectTtsSlots(){
+      document.querySelectorAll('section.day').forEach(function(s){
+        if(s._ttsReg)return;s._ttsReg=1;
+        var h=s.querySelector('.dayhead'),r=h&&h.querySelector('.btnrow'),w=where(s);if(!h||!w)return;
+        if(!r)r=function(){var x=h.querySelector('.btnrow');if(!x){x=el('p','btnrow');h.appendChild(x);}return x;};
+        SLOTS.push([r,s,w.label+(/^(?:q\d{3})?l0-|-sum$/.test(s.id)?'':' · 解读')]);
+      });
+      document.querySelectorAll('article.ywday').forEach(function(s){if(s._ttsReg)return;s._ttsReg=1;var r=s.querySelector('.ywhead .btnrow');var w=where(s);if(r&&w)SLOTS.push([r,s,w.label]);});
+      document.querySelectorAll('article.qna').forEach(function(s){if(s._ttsReg)return;s._ttsReg=1;var r=s.parentNode.querySelector('.qshare');var w=where(s);var L=s.closest('.lesson');
+        if(r&&w)SLOTS.push([r,s,(L&&L.dataset.title?L.dataset.title.replace(/ · 问题彩蛋$/,''):w.label)]);});
+    }
     function paintBtns(){SLOTS.forEach(function(x){addBtn(x[0],x[1],x[2]);});}
-    paintBtns();
+    collectTtsSlots();paintBtns();
+    window.addEventListener('q4:hydrate',function(){collectTtsSlots();paintBtns();});
     // 录音是陆续合成上传的：页面打开后再查一次目录，新录好的部分马上出现“听朗读”（不用重新生成网页）
     if(AUD&&window.fetch){
       var loadIdx=function(){fetch(AUD+'index.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null;}).then(function(ix){
@@ -1613,7 +1692,7 @@ window.Q4Hub=(function(){
   function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2);}).join('');}
   function fnv(s){var h=0x811c9dc5;for(var i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),0x01000193)>>>0;}return h.toString(36)+'.'+s.length;}
   var VURL=H.online+'data/vault.json';
-  var NOTE=/^l\d+-(sab|sun|mon|tue|wed|thu|fri)-[qe]\d+$/,CHUNK=600;
+  var NOTE=/^(?:q\d{3})?l\d+-(sab|sun|mon|tue|wed|thu|fri)-[qe]\d+$/,CHUNK=600;
   var DID=get('did');if(!DID){DID=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);set('did',DID);}   // 这台设备的编号（研读时间按设备分开记，再加起来）
   var OTHERS={};   // 账号里其他设备的研读时间（本周 s，本周以前累计 b）
   window.Q4Ext={weekSecs:function(wk){var n=0;Object.keys(OTHERS).forEach(function(k){var o=OTHERS[k];if(o&&o.w===wk)n+=+o.s||0;});return n;},
@@ -1653,7 +1732,9 @@ window.Q4Hub=(function(){
 
   /* ===== 本机数据 ⇄ 同步项 ===== */
   function noteKeys(){return [].slice.call(document.querySelectorAll('.my textarea[data-k]')).map(function(t){return t.dataset.k;}).filter(function(k){return NOTE.test(k);});}
-  var ACTS={};[].slice.call(document.querySelectorAll('.acts input[data-k]')).forEach(function(c){var m=/^(l\d+)-/.exec(c.dataset.k);if(m)(ACTS[m[1]]=ACTS[m[1]]||[]).push(c.dataset.k);});
+  var ACTS={};
+  function scanActs(){ACTS={};[].slice.call(document.querySelectorAll('.acts input[data-k]')).forEach(function(c){var m=/^((?:q\d{3})?l\d+)-/.exec(c.dataset.k);if(m)(ACTS[m[1]]=ACTS[m[1]]||[]).push(c.dataset.k);});}
+  scanActs();window.addEventListener('q4:hydrate',scanActs);
   function settingsVal(){
     var o={},keys={fs:'fs',th:'theme',rate:'rate',name:'askname'};
     Object.keys(keys).forEach(function(x){var v=get(keys[x]);if(v)o[x]=v;});
@@ -1695,7 +1776,7 @@ window.Q4Hub=(function(){
     }else if(k==='r'){
       if(v)set('resume',v);if(window.Q4Reader)Q4Reader.resume();
     }else if(k==='c'){   // 打卡：两边合起来
-      list(v).forEach(function(x){if(/^l\d+-(sab|sun|mon|tue|wed|thu|fri|sum)$/.test(x))set('ck:'+x,'1');});
+      list(v).forEach(function(x){if(/^(?:q\d{3})?l\d+-(sab|sun|mon|tue|wed|thu|fri|sum)$/.test(x))set('ck:'+x,'1');});
       if(window.Q4Comm)Q4Comm.paint();
     }else if(k.indexOf('h:')===0){   // 划线与笔记：按每条标记合并
       if(window.Q4Marks)Q4Marks.merge(k.slice(2),v);
@@ -2172,7 +2253,7 @@ window.Q4Hub=(function(){
   }
   function media(){
     if(!('mediaSession' in navigator)||!cur)return;
-    try{navigator.mediaSession.metadata=new MediaMetadata({title:(byId[cur]||{}).title||'',artist:(byId[cur]||{}).sub||'预言的恩赐 · 音乐',album:'预言的恩赐 · 音乐'});
+    try{navigator.mediaSession.metadata=new MediaMetadata({title:(byId[cur]||{}).title||'',artist:(byId[cur]||{}).sub||'重大的启示预言 · 音乐',album:'重大的启示预言 · 音乐'});
       navigator.mediaSession.setActionHandler('play',function(){play(cur);});
       navigator.mediaSession.setActionHandler('pause',hold);
       navigator.mediaSession.setActionHandler('previoustrack',function(){next(-1,true);});
@@ -2332,7 +2413,7 @@ window.Q4Hub=(function(){
   function el(tag,cls,html){var e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
   function wOpen(){return !!(window.Q4Welcome&&Q4Welcome.isOpen());}
   function pg(){return de.getAttribute('data-pg')||'home';}
-  function reading(){return /^(l\d+|qa\d+)$/.test(pg());}
+  function reading(){return /^((?:q\d{3})?l\d+|qa\d+)$/.test(pg());}
   var IC={book:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7.5 4.5 4 4.5v14c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-14c-3.5 0-6 .5-8 2zm0 0v14"/></svg>',
     search:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
     chat:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9.5L5 19.5v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
@@ -2340,7 +2421,7 @@ window.Q4Hub=(function(){
     right:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>'};
 
   /* ===== 标签栏、侧栏：亮起现在所在的栏目 ===== */
-  function tabOf(){if(wOpen())return 'welcome';var p=pg();if(/^l\d+$|^home$/.test(p))return 'home';if(/^qa/.test(p))return 'qa';if(/^h\d+$/.test(p))return 'health';return p;}
+  function tabOf(){if(wOpen())return 'welcome';var p=pg();if(/^(?:q\d{3})?l\d+$|^home$/.test(p))return 'home';if(/^qa/.test(p))return 'qa';if(/^h\d+$/.test(p))return 'health';return p;}
   var TB=document.querySelector('.tabbar'),tind=null;
   if(TB){tind=document.createElement('i');tind.className='tind';tind.setAttribute('aria-hidden','true');TB.appendChild(tind);}
   // 各个标签的中心位置量一次就记住（换页时再量会逼浏览器提前排版新页面，反而更卡）；屏幕转向、窗口变宽时重量
@@ -2392,8 +2473,8 @@ window.Q4Hub=(function(){
   var ME=mk('mesheet','我的','<h3>我的</h3><div class="me-in"></div>');
   function meFill(){
     var acc=null;try{acc=JSON.parse(get('acct')||'null');}catch(e){}
-    var D=window.Q4Today||{},mine=0,all=0,keys=['sab','sun','mon','tue','wed','thu','fri'];
-    try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^q4:ck:l\d+-(sab|sun|mon|tue|wed|thu|fri)$/.test(k)&&localStorage.getItem(k)==='1'){all++;if(D.no&&k.indexOf('q4:ck:l'+D.no+'-')===0)mine++;}}}catch(e){}
+    var D=window.Q4Today||{},mine=0,all=0,cpre=D.pre||'q271l';
+    try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^q4:ck:(?:q\d{3})?l\d+-(sab|sun|mon|tue|wed|thu|fri)$/.test(k)&&localStorage.getItem(k)==='1'){all++;if(D.no&&k.indexOf('q4:ck:'+cpre+D.no+'-')===0)mine++;}}}catch(e){}
     var mins=window.Q4Week&&Q4Week.total?Math.floor(Q4Week.total()/60):0,r=window.Q4Reader&&Q4Reader.saved?Q4Reader.saved():null;
     var tm=window.Q4Week&&Q4Week.all?Math.floor(Q4Week.all()/60):0,th=tm>=60?(tm>=6000?String(Math.round(tm/60)):(Math.floor(tm/6)/10).toFixed(1)):'';
     ME.querySelector('.me-in').innerHTML=
@@ -2416,19 +2497,31 @@ window.Q4Hub=(function(){
     document.addEventListener('click',function(e){if(e.target.closest('[data-me]')){e.preventDefault();meFill();T.open(ME);}});
   }
 
-  /* ===== 选择课次（学课顶栏的标题） ===== */
+  /* ===== 选择课次（学课顶栏的标题，支持切换季度） ===== */
   var PK=mk('pksheet','选择课次','<h3>选择课次</h3><div class="pkr-list"></div>');
   if(PK){
+    function fillPicker(q){
+      var curId=pg(),isCurQ=q==='q271',otherQ=isCurQ?'q264':'q271';
+      var hd='<div class="pkr-qhd"><span><b>'+(isCurQ?'重大的启示预言':'预言的恩赐')+'</b> · '+(isCurQ?'2027年第1季':'2026年第4季')+'</span>'
+        +'<button type="button" data-pkq="'+otherQ+'">切到'+(isCurQ?'往季（2026 Q4）':'本季（2027 Q1）')+'</button></div>';
+      var list=[].map.call(document.querySelectorAll('.tl[data-q="'+q+'"] .card[data-l]'),function(c){
+        var lid=c.dataset.l,no=+(c.dataset.no||0),dt=c.querySelector('.mdots');
+        var dd=c.querySelector('.cdd'),now=isCurQ&&(window.Q4Today||{}).no===no;
+        return '<a href="#'+lid+'" class="'+(lid===curId?'cur':'')+'"><span class="pn">'+esc(c.querySelector('.no').textContent)+'</span><span class="pt"><b>'+esc(c.querySelector('.ct').textContent)+(now?'<i class="pk-now">本周</i>':'')+'</b>'+(dd?'<small>'+esc(dd.textContent)+'</small>':'')+'</span>'+(dt&&!c.classList.contains('nock')?dt.outerHTML:'')+'</a>';
+      }).join('');
+      PK.querySelector('.pkr-list').innerHTML=hd+list;
+    }
     document.addEventListener('click',function(e){
       if(!e.target.closest('[data-picker]'))return;e.preventDefault();
-      var curL=(/^l(\d+)$/.exec(pg())||[])[1];
-      PK.querySelector('.pkr-list').innerHTML=[].map.call(document.querySelectorAll('.tl .card[data-l]'),function(c){var L=c.dataset.l,dt=c.querySelector('.mdots');
-        var dd=c.querySelector('.cdd'),now=(window.Q4Today||{}).no===+L;
-        return '<a href="#l'+L+'" class="'+(L===curL?'cur':'')+'"><span class="pn">'+esc(c.querySelector('.no').textContent)+'</span><span class="pt"><b>'+esc(c.querySelector('.ct').textContent)+(now?'<i class="pk-now">本周</i>':'')+'</b>'+(dd?'<small>'+esc(dd.textContent)+'</small>':'')+'</span>'+(dt&&!c.classList.contains('nock')?dt.outerHTML:'')+'</a>';}).join('');
+      var p=pg(),q=/^l\d+$/.test(p)?'q264':'q271';
+      fillPicker(q);
       T.open(PK);
       setTimeout(function(){var c=PK.querySelector('a.cur');if(c&&c.scrollIntoView)c.scrollIntoView({block:'center'});},60);
     });
-    PK.addEventListener('click',function(e){var a=e.target.closest('.pkr-list a');if(!a)return;e.preventDefault();T.close(PK);var h=a.getAttribute('href');if(location.hash!==h)location.hash=h;});
+    PK.addEventListener('click',function(e){
+      var sw=e.target.closest('[data-pkq]');if(sw){fillPicker(sw.dataset.pkq);return;}
+      var a=e.target.closest('.pkr-list a');if(!a)return;e.preventDefault();T.close(PK);var h=a.getAttribute('href');if(location.hash!==h)location.hash=h;
+    });
   }
 
   /* ===== 原文 | 解读 开关：切到同一天的另一部分 ===== */
@@ -2439,7 +2532,7 @@ window.Q4Hub=(function(){
     nav.dataset.part=want;if(lb)lb.dataset.part=want;nav.dataset.hold='1';setTimeout(function(){delete nav.dataset.hold;},1100);
     var go=null;
     if(on&&row.dataset.row!==want){
-      var m=/^#(l\d+)-(?:yw-)?(\w+)$/.exec(on.getAttribute('href'));
+      var m=/^#((?:q\d{3})?l\d+)-(?:yw-)?(\w+)$/.exec(on.getAttribute('href'));
       if(m)go=nav.querySelector('.navrow[data-row="'+want+'"] a[href="#'+m[1]+'-'+(want==='yw'?'yw-':'')+(m[2]==='sum'&&want==='yw'?'sab':m[2])+'"]');
     }
     if(!go&&(!on||row.dataset.row!==want))go=nav.querySelector('.navrow[data-row="'+want+'"] a');
@@ -2449,7 +2542,7 @@ window.Q4Hub=(function(){
   /* ===== 电脑：左边“本日内容”（解读的六个部分），读到哪里亮哪里 ===== */
   var tocFor=null;
   function toc(){
-    if(!wide.matches||!/^l\d+$/.test(pg())||wOpen())return;
+    if(!wide.matches||!/^(?:q\d{3})?l\d+$/.test(pg())||wOpen())return;
     var L=document.getElementById(pg());if(!L)return;
     var nav=L.querySelector('.nav'),box=nav&&nav.querySelector('.otoc');if(!box)return;
     var line=140,sec=null;
@@ -2482,7 +2575,7 @@ window.Q4Hub=(function(){
   }
   function wake(){hud.classList.remove('dim');clearTimeout(hudT);hudT=setTimeout(function(){hud.classList.add('dim');},2600);}
   function setPresent(on){
-    if(on===present)return;if(on&&(!wide.matches||!/^l\d+$/.test(pg())))return;
+    if(on===present)return;if(on&&(!wide.matches||!/^(?:q\d{3})?l\d+$/.test(pg())))return;
     var keep=null,y=innerHeight*0.3;stops().forEach(function(x){if(x.getBoundingClientRect().top<=y)keep=x;});
     present=on;de.classList.toggle('present',on);
     if(on){try{var r=de.requestFullscreen&&de.requestFullscreen();if(r&&r.catch)r.catch(function(){});}catch(e){}wake();}
@@ -2491,7 +2584,7 @@ window.Q4Hub=(function(){
   }
   document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&present)setPresent(false);});
   document.addEventListener('click',function(e){if(e.target.closest('[data-present]')){e.preventDefault();setPresent(!present);}});
-  window.addEventListener('q4:route',function(){if(present&&!/^l\d+$/.test(pg()))setPresent(false);});
+  window.addEventListener('q4:route',function(){if(present&&!/^(?:q\d{3})?l\d+$/.test(pg()))setPresent(false);});
   addEventListener('scroll',function(){if(present)hudPaint();},{passive:true});
   addEventListener('mousemove',function(){if(present)wake();},{passive:true});
   function page(dir){   // 这一段还没看完就往下翻一屏，看完了就跳到下一段的开头
@@ -2509,7 +2602,7 @@ window.Q4Hub=(function(){
     if(typing||e.altKey||e.ctrlKey||e.metaKey||de.classList.contains('sheetopen')||de.classList.contains('bopen'))return;
     if(e.key==='/'){e.preventDefault();if(T)T.search();return;}
     if(e.key==='Escape'&&present){setPresent(false);return;}
-    if((e.key==='p'||e.key==='P')&&!wOpen()&&/^l\d+$/.test(pg())&&wide.matches){setPresent(!present);return;}
+    if((e.key==='p'||e.key==='P')&&!wOpen()&&/^(?:q\d{3})?l\d+$/.test(pg())&&wide.matches){setPresent(!present);return;}
     if(present){
       if(['ArrowRight','ArrowDown','PageDown',' '].indexOf(e.key)>=0){e.preventDefault();page(1);}
       else if(['ArrowLeft','ArrowUp','PageUp'].indexOf(e.key)>=0){e.preventDefault();page(-1);}
@@ -2600,10 +2693,10 @@ window.Q4Hub=(function(){
   function blocks(sec){return [].slice.call(sec.querySelectorAll(BLK)).filter(function(b){if(b.closest(SKIP))return false;if(b.tagName!=='P'&&b.querySelector('p,li'))return false;return true;});}
   function fp(b){return b.textContent.replace(/\s+/g,'').slice(0,16);}
   function off(b,node,o){var r=document.createRange();r.setStart(b,0);try{r.setEnd(node,o);}catch(e){return 0;}return r.toString().length;}
-  function lessonOf(sec){var L=sec&&sec.closest('.lesson');return L&&/^(l\d+|qa\d+)$/.test(L.id)?L:null;}
+  function lessonOf(sec){var L=sec&&sec.closest('.lesson');return L&&/^((?:q\d{3})?l\d+|qa\d+)$/.test(L.id)?L:null;}
   function label(s){
     var sec=document.getElementById(s),L=lessonOf(sec);if(!L)return '';
-    var m=/^l(\d+)$/.exec(L.id),t;
+    var m=/^(?:q\d{3})?l(\d+)$/.exec(L.id),t;
     if(m){if(m[1]==='0')t='本季导言';else{var c=document.querySelector('.card[href="#'+L.id+'"] .ct');t='第'+m[1]+'课'+(c?'《'+c.textContent.trim()+'》':'');}}
     else{var h=L.querySelector('.qna h1');t='问题彩蛋《'+(h?h.textContent.trim():'')+'》';}
     if(sec.matches('section.day,article.ywday')){var dn=sec.querySelector('.when .dn');t+=' · '+(dn?dn.textContent.trim():'')+(sec.matches('.ywday')?' · 原文':' · 解读');}
@@ -2758,7 +2851,7 @@ window.Q4Hub=(function(){
   function copyText(t,s){var lb=label(s);var go=window.q4copy?q4copy('“'+t+'”'+(lb?'\n——'+lb:'')):Promise.resolve();
     (go&&go.then?go:Promise.resolve(true)).then(function(ok){toast(ok===false?'复制没有成功，请长按文字用手机自带的复制':'已复制，可以粘贴到微信');});}
   // 第一次打开学课：轻轻提示一次
-  function maybeTip(){if(get('hltip'))return;var p=de.getAttribute('data-pg')||'';if(!/^l\d+$/.test(p))return;
+  function maybeTip(){if(get('hltip'))return;var p=de.getAttribute('data-pg')||'';if(!/^(?:q\d{3})?l\d+$/.test(p))return;
     tipDone();setTimeout(function(){toast('小提示：长按选中文字，就可以划线、写笔记');},1800);}
   addEventListener('hashchange',function(){setTimeout(maybeTip,400);});
 

@@ -49,7 +49,7 @@ function askCSV(S) {
   return csv(rows);
 }
 const DAYN = { sab: '安息日下午', sun: '星期日', mon: '星期一', tue: '星期二', wed: '星期三', thu: '星期四', fri: '星期五', sum: '安息日课堂' };
-function dayName(k) { const m = /^l(\d+)-(\w+)/.exec(k); return m ? `第${m[1]}课 ${DAYN[m[2]] || m[2]}` : k; }
+function dayName(k) { const m = /^(q\d{3})?l(\d+)-(\w+)/.exec(k); return m ? `${m[1] ? '[' + m[1].toUpperCase() + '] ' : ''}第${m[2]}课 ${DAYN[m[3]] || m[3]}` : k; }
 function discussCSV(S) {
   const rows = [['时间（北京）', '课 / 日', '题号', '称呼', '地区', '回答', '有帮助人数', '身份码']];
   for (const a of S.answers.slice().sort((x, y) => x.k.localeCompare(y.k, 'en', { numeric: true }) || x.ts - y.ts))

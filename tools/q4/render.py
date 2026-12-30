@@ -142,7 +142,7 @@ def modernize(frag, n, title, share=True):
             return f'<span class="d">{d}</span><span class="w">{d if n == 0 else WEEKDAY.get(d, "")}</span>'
         body = re.sub(r'<span class="d">([^<]*)</span>', dname, body)
         # 安息日下午那一天：电脑上显示解读里的标题（如“导言：先知的呼召”），比“安息日下午”清楚
-        sab = re.search(r'<section class="day" id="(l\d+-sab)">.*?<h2>(.*?)</h2>', rest, re.S)
+        sab = re.search(r'<section class="day" id="((?:q\d{3})?l\d+-sab)">.*?<h2>(.*?)</h2>', rest, re.S)
         if sab:
             body = re.sub(r'(<a href="#' + sab.group(1).replace('-sab', '-(?:yw-)?sab') + r'">.*?<span class="t">)[^<]*(</span>)', lambda x: x.group(1) + re.sub(r'<[^>]+>', '', sab.group(2)) + x.group(2), body)
         return (mt.group(1) + ' data-part="yw">' + ocard + '<div class="nrow">' + seg + f'<div class="nrows" data-h="{"全季总览" if n == 0 else "本周七天"}">' + body +
@@ -157,7 +157,7 @@ def modernize(frag, n, title, share=True):
         if share:   # 单课文件没有分享面板，不放“分享”
             h = re.sub(r'(<p class="btnrow">.*?)(</p>)', lambda x: x.group(1) + f'<button class="btn bshare" type="button" data-share="{sid}" aria-label="分享这一天">{I_SHARE}<span>分享</span></button>' + x.group(2), h, count=1, flags=re.S)
         return mt.group(1) + h + mt.group(4)
-    rest = re.sub(r'(<(?:section class="day"|article class="ywday") id="(l\d+-[\w-]+)">\s*<header class="(?:dayhead|ywhead)">)(.*?)(</header>)', hdr, rest, flags=re.S)
+    rest = re.sub(r'(<(?:section class="day"|article class="ywday") id="((?:q\d{3})?l\d+-[\w-]+)">\s*<header class="(?:dayhead|ywhead)">)(.*?)(</header>)', hdr, rest, flags=re.S)
     # 每天解读的最后：按“先读原文 → 打卡 → 再看解读”的顺序，接着去下一天的原文（星期五之后是本课总结）
     if n:
         def dayend(mt):
@@ -165,7 +165,7 @@ def modernize(frag, n, title, share=True):
             go = (f'<a class="btn" href="#{L}-sum">本课总结：知 · 信 · 行 →</a>' if k == 'sum'
                   else f'<a class="btn" href="#{L}-yw-{k}">下一天原文：{WEEKDAY_OF[k]} →</a>')
             return f'<p class="btnrow dayend">{go}</p>\n</section>{mt.group(1)}<section class="day" id="{L}-{k}">'
-        rest, c = re.subn(r'</section>(\s*(?:<!--.*?-->\s*)?)<section class="day" id="(l\d+)-(sun|mon|tue|wed|thu|fri|sum)">', dayend, rest)
+        rest, c = re.subn(r'</section>(\s*(?:<!--.*?-->\s*)?)<section class="day" id="((?:q\d{3})?l\d+)-(sun|mon|tue|wed|thu|fri|sum)">', dayend, rest)
         assert c == 7, (n, c)
     return bar + '\n' + rest
 
@@ -299,11 +299,30 @@ def intro_frag():
 INTRO_GIST = '上帝从来没有停止说话；问题从来不在祂是否说话，而在我们是否在听。先读导言原文，再看全季总览。'
 
 _NKJV = None
+def _load_q271_tools():
+    import importlib.util
+    q271_dir = os.path.normpath(os.path.join(Q4, '..', 'q271'))
+    if q271_dir not in sys.path:
+        sys.path.append(q271_dir)
+    import render_q271, intro_q271, gen_yw_ss
+    def load_q271(no):
+        p = os.path.join(q271_dir, 'data', f'l{no:02d}.py')
+        spec = importlib.util.spec_from_file_location(f'q271_l{no:02d}', p)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+    return render_q271, intro_q271, gen_yw_ss, load_q271
+
 def nkjv_ok():
-    """全季统一挑选 NKJV 经节（上限 1000 节），单课文件与合集保持一致。"""
+    """全站统一挑选 NKJV 经节（上限 1000 节），优先覆盖当前季 2027 Q1 与 2026 Q4 高频经节。"""
     global _NKJV
     if _NKJV is None:
-        L = bible.Linker(); L.html(intro_frag())
+        L = bible.Linker()
+        render_q271, intro_q271, gen_yw_ss, load_q271 = _load_q271_tools()
+        L.html(re.sub(r'<svg\b[^>]*>.*?</svg>', '', intro_q271.render_intro(gen_yw_ss.build_intro_article(), render_q271.fmt), flags=re.S))
+        for n in range(1, 14):
+            L.html(re.sub(r'<svg\b[^>]*>.*?</svg>', '', render_q271.render_lesson(load_q271(n)), flags=re.S))
+        L.html(intro_frag())
         for n in range(1, 14): L.html(render_lesson(load(n)))
         _NKJV = bible.nkjv_choice(L.refs)
     return _NKJV
@@ -325,7 +344,15 @@ POPUP = '''<div id="bpop" class="bpop" hidden>
 </div>'''
 
 def with_bible(body_html):
-    L = bible.Linker(); h = L.html(body_html)
+    # 保护内联 <svg>...</svg>（如 2027 Q1 逻辑图、二维码等）不被 bible.Linker 插入 <span> 破坏 SVG 结构
+    svgs = []
+    def _stash_svg(m):
+        svgs.append(m.group(0))
+        return f'<!--Q4_SVG_{len(svgs) - 1}-->'
+    safe = re.sub(r'<svg\b[^>]*>.*?</svg>', _stash_svg, body_html, flags=re.S)
+    L = bible.Linker(); h = L.html(safe)
+    for idx, s in enumerate(svgs):
+        h = h.replace(f'<!--Q4_SVG_{idx}-->', s)
     data = bible.payload(L.refs, nkjv_ok())
     return h + '\n' + POPUP + f'\n<script type="application/json" id="bdata">{data}</script>'
 
@@ -333,8 +360,8 @@ def lab(n):
     return '导言' if n == 0 else f'第{n}课'
 
 # ---------- 组装 ----------
-def prefix(frag, no):
-    p = f'l{no}-'
+def prefix(frag, no, qpre='l'):
+    p = f'{qpre}{no}-'
     frag = re.sub(r'\bid="([^"]+)"', lambda m: f'id="{p}{m.group(1)}"', frag)
     frag = re.sub(r'href="#([^"]+)"', lambda m: f'href="#{p}{m.group(1)}"', frag)
     frag = re.sub(r'data-k="([^"]+)"', lambda m: f'data-k="{p}{m.group(1)}"', frag)
@@ -353,10 +380,10 @@ BASE_CSS = open(os.path.join(Q4, 'base.css'), encoding='utf-8').read()
 JS = (open(os.path.join(Q4, 'ask_core.js'), encoding='utf-8').read() + '\n' + open(os.path.join(Q4, 'card.js'), encoding='utf-8').read() + '\n' + done_ui.JS + '\n' + open(os.path.join(Q4, 'app.js'), encoding='utf-8').read()
       + '\n' + lamb.sprite_js() + lamb.pop_js() + '\n' + open(os.path.join(Q4, 'bible.js'), encoding='utf-8').read())
 FOOT = '''<footer>
-  <p class="credit">整理制作：Ethan（HangZhou_XG） · © 2026　转发分享请保留出处，请勿修改后另行发布，或用于商业用途。</p>
+  <p class="credit">整理制作：Ethan（HangZhou_XG） · © 2026–2027　转发分享请保留出处，请勿修改后另行发布，或用于商业用途。</p>
   <details class="fnote fold"><summary><span class="fs">版权与引用说明</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-  <p>本页为安息日学研读辅助材料，依据《安息日学研经指引》2026年第4季整理。“学课原文”部分版权归原出版机构所有，仅供教会安息日学学习使用，请勿用于商业用途。</p>
-  <p>经文引自和合本（上帝版）。怀爱伦著作引文依英文原著译出，页码为英文原文页码；学课中已有译文的，沿用学课译文。</p>
+  <p>本页为安息日学研读辅助材料，依据《安息日学研经指引》2027年第1季《重大的启示预言》与2026年第4季《预言的恩赐》整理。“学课原文”部分版权归原出版机构所有，仅供教会安息日学学习使用，请勿用于商业用途。</p>
+  <p>经文引自和合本（上帝版）。怀爱伦著作引文依英文原著核对译出，页码为英文原文页码；学课中已有译文的，沿用学课译文。</p>
   <p>“写下我的回答”和行动勾选只保存在你自己的浏览器里；只有你点“分享我的回答”时，回答才会公开到讨论区。</p>
   </details>
 </footer>'''
@@ -398,7 +425,7 @@ def shell(title, desc, body, combined):
 ONLINE = 'https://2377568565.github.io/Ethan_bay/'
 # 开场画面：网页一开始下载就显示（只靠 HTML 和 CSS），等脚本就绪（html.ready）后淡出。
 # 网页有 1.6 MB，网速慢时要等好几秒，没有它屏幕会是一片空白，大家以为“卡了”。
-BOOT = '''<div id="boot" aria-hidden="true"><div class="bt-in"><p class="bt-k">安息日学研经指引 · 2026年第4季</p><p class="bt-t">预言的恩赐</p>
+BOOT = '''<div id="boot" aria-hidden="true"><div class="bt-in"><p class="bt-k">安息日学研经指引 · 2027年第1季</p><p class="bt-t">重大的启示预言</p>
 <div class="bt-bar"><i></i></div><p class="bt-m"><span class="m1">正在打开，请稍候……</span><span class="m2">网络有点慢，马上就好……</span></p></div></div>
 '''
 NOJS = f'''<div class="nojs-note" role="note">
@@ -407,7 +434,12 @@ NOJS = f'''<div class="nojs-note" role="note">
 </div>'''
 
 def load(no):
-    return importlib.import_module(f'l{no:02d}')
+    import importlib.util
+    p = os.path.join(Q4, 'data', f'l{no:02d}.py')
+    spec = importlib.util.spec_from_file_location(f'q4_l{no:02d}', p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
 
 def lesson_title(mod):
     return mod.TITLE if getattr(mod, 'RAW', None) else mod.L['title']
@@ -513,7 +545,7 @@ def music_page():
     # 曲目由网页从 music/list.json 读取（收了新歌不用重新生成网页）；这里先放一份当前的清单，打开就能显示
     lst = [{k: x[k] for k in ('id', 'title', 'sub', 'intro', 'file', 'dur', 'type', 'alt', 'folder') if k in x} for x in songs()]
     data = json.dumps({'folders': folders(), 'songs': lst}, ensure_ascii=False).replace('</', '<\\/')
-    return f'''<div class="lesson" id="music" data-title="音乐 · 预言的恩赐">
+    return f'''<div class="lesson" id="music" data-title="音乐 · 重大的启示预言">
 <section class="mhome" data-list="{ONLINE}music/list.json" data-base="{ONLINE}music/">
   <p class="eyebrow">学课之余 · 安静聆听</p>
   <h1>音乐</h1>
@@ -558,7 +590,7 @@ def homeui():
         return f'<a href="{href}" data-t="{t}" data-tip="{label}"{extra}>{icon}<span class="lbl">{label}</span></a>'
     nqa = len(qa_data.ITEMS)
     side = (f'<aside class="side" id="side" aria-label="栏目">'
-            f'<a class="brand" href="#welcome" data-gohome data-tip="首页"><span class="mark">{lamb.logo(32)}</span><span class="lbl"><b>预言的恩赐</b><small>2026 年第 4 季</small></span></a>'
+            f'<a class="brand" href="#welcome" data-gohome data-tip="首页"><span class="mark">{lamb.logo(32)}</span><span class="lbl"><b>重大的启示预言</b><small>2027 年第 1 季</small></span></a>'
             f'<button class="sbtn sfind" type="button" data-rsearch data-tip="搜索（Ctrl K）">{I_SEARCH}<span class="lbl">搜索</span><kbd>Ctrl K</kbd></button>'
             '<nav class="snav">' + sl('#welcome', I_HOME, '首页', 'welcome', ' data-gohome') + sl('#home', I_BOOK, '学课', 'home') + sl('#bible', I_BIBLE, '圣经', 'bible') +
             f'<a href="#qa" data-t="qa" data-tip="问题彩蛋" data-egg>{I_SPARK}<span class="lbl">问题彩蛋</span><em class="lbl cnt">{nqa}</em></a>' +
@@ -759,7 +791,7 @@ def qa_pages():
     paths = ''.join(f'<div class="qpath"><h3>{t}</h3><p>{d}</p><ol>'
                     + ''.join(f'<li><a {href(byid[x])}><span class="qpn">{byid[x]["no"]:02d}</span>{byid[x]["q"]}</a></li>' for x in ids)
                     + '</ol></div>' for t, d, ids in qa_data.PATHS)
-    out = [f'''<div class="lesson" id="qa" data-title="问题彩蛋 · 预言的恩赐">
+    out = [f'''<div class="lesson" id="qa" data-title="问题彩蛋 · 重大的启示预言">
 <section class="qahome" data-f="all">
   <p class="eyebrow">研经问答 · 陆续更新</p>
   <h1>问题彩蛋</h1>
@@ -849,7 +881,7 @@ def health_page():
         its = [it for it in health_data.ITEMS if it['cat'] == c]
         shelves += (f'<section class="qshelf" style="--qc:var(--c1)"><header class="qsh"><span class="qsn">{k_i:02d}</span><h2>{c}</h2><span class="qsc">{len(its)} 篇</span></header>'
                     f'<div class="qlist">{"".join(card(it) for it in its)}</div></section>')
-    return f'''<div class="lesson" id="health" data-title="健康 · 预言的恩赐">
+    return f'''<div class="lesson" id="health" data-title="健康 · 重大的启示预言">
 <section class="qahome">
   <p class="eyebrow">健康栏目 · 陆续更新</p>
   <h1>健康</h1>
@@ -873,83 +905,159 @@ def bible_page():
     return (f'<div class="lesson" id="bible" data-title="圣经"><div id="bbroot" data-index="site/bible/{fn}">'
             '<p class="bb-load" style="padding:60px 0;text-align:center;color:var(--muted)">正在打开圣经……</p></div></div>')
 
+Q271_INTRO_GIST = '启示预言不是拿来吓唬人的末日预告，而是天父拉开帘幕，叫儿女在世道动荡时定睛仰望已经得胜、必要再来的救主耶稣。'
+
 def build_combined(nos):
+    render_q271, intro_q271, gen_yw_ss, load_q271 = _load_q271_tools()
+    # --- 1) 2027年第1季《重大的启示预言》（当前季：q271l0..q271l13） ---
+    q271_mods = {}; q271_frags = {}
+    for no in nos:
+        mod = load_q271(no); q271_mods[no] = mod; q271_frags[no] = prefix(render_q271.render_lesson(mod), no, 'q271l')
+    q271_titles = {0: '本季导言', **{n: q271_mods[n].L['title'] for n in nos}}
+    q271_frags[0] = prefix(intro_q271.render_intro(gen_yw_ss.build_intro_article(), render_q271.fmt), 0, 'q271l').replace('#q271l0-NEXTLESSON', '#q271l1')
+
+    # --- 2) 2026年第4季《预言的恩赐》（往季归档：l0..l13，原 ID 与用户数据 100% 保留） ---
     mods = {}; frags = {}
     for no in nos:
-        mod = load(no); mods[no] = mod; frags[no] = prefix(render_lesson(mod), no)
+        mod = load(no); mods[no] = mod; frags[no] = prefix(render_lesson(mod), no, 'l')
     titles = {0: '本季导言', **{n: lesson_title(mods[n]) for n in nos}}
-    frags[0] = prefix(intro_frag(), 0).replace('#l0-NEXTLESSON', '#l1')
-    for it in qa_data.ITEMS:          # 在对应那一天的标题区放一个“问题彩蛋”入口
+    frags[0] = prefix(intro_frag(), 0, 'l').replace('#l0-NEXTLESSON', '#l1')
+    for it in qa_data.ITEMS:          # 在对应那一天的标题区放一个“问题彩蛋”入口（2026 Q4）
         n = it['lesson']
         if n in frags and not it.get('nochip'):
             i = frags[n].find(f'id="l{n}-{it["day"]}"'); j = frags[n].find('</header>', i)
             assert i >= 0 and j > i, it['id']
             link = f'href="{it["url"]}" data-art="{it["id"]}"' if it.get('url') else f'href="#{it["id"]}"'
             frags[n] = frags[n][:j] + f'  <p class="qchip"><a {link}>✦ 问题彩蛋：{it["q"]}</a></p>\n  ' + frags[n][j:]
-    nos = [0] + list(nos)
-    opts = ''.join(f'<option value="{n}">{lab(n)} {titles[n]}</option>' for n in nos)
+
+    nos_all = [0] + list(nos)
+    dots = '<span class="mdots" aria-hidden="true">' + '<i></i>' * 7 + '</span>'
+
+    # 2027 Q1 课表卡片
+    q271_cards = [f'''<li class="tli"><span class="node" aria-hidden="true"></span><a class="card intro" href="#q271l0" data-l="q271l0" data-no="0">
+  <span class="top"><span class="no">本季导言</span></span>
+  <span class="ct">重大的启示预言</span>
+  <span class="cd">12月26日 · 导言原文与全季总览</span>
+  <span class="cg">{Q271_INTRO_GIST}</span>
+</a></li>''']
+    for n in nos_all[1:]:
+        ds = render_q271.dates_for(n); L = q271_mods[n].L
+        q271_cards.append(f'''<li class="tli"><span class="node" aria-hidden="true"></span><a class="card" href="#q271l{n}" data-l="q271l{n}" data-no="{n}" data-start="{ds[0].isoformat()}" data-memref="{html.escape(L["mem_ref"])}" data-mem="{html.escape(qnest(L["mem"]))}">
+  <span class="top"><span class="no">第{n}课</span><span class="wk" hidden>✦ 本周学课</span><span class="ctag" hidden>今天下午开始新课</span></span>
+  <span class="ct">{L["title"]}</span>
+  <span class="cd"><span class="cdd">{md(ds[0])}—{md(ds[6])}</span> · {md(ds[0] + datetime.timedelta(days=7))}安息日</span>
+  <span class="cg">{L["gist"]}</span>
+  {dots}
+</a></li>''')
+
+    # 2026 Q4 课表卡片（往季）
     def mem_of(n):
         mod = mods[n]
         if getattr(mod, 'RAW', None):
-            return welcome.MEMORY_L1[2], welcome.MEMORY_L1[1]
+            return '来1:1、2', '上帝既在古时借着众先知多次多方地晓谕列祖，就在这末世借着他儿子晓谕我们。'
         return mod.L['mem_ref'], mod.L['mem']
-    dots = '<span class="mdots" aria-hidden="true">' + '<i></i>' * 7 + '</span>'
-    cards = [f'''<li class="tli"><span class="node" aria-hidden="true"></span><a class="card intro" href="#l0" data-l="0">
+    q264_cards = [f'''<li class="tli"><span class="node" aria-hidden="true"></span><a class="card intro" href="#l0" data-l="l0" data-no="0">
   <span class="top"><span class="no">本季导言</span></span>
   <span class="ct">预言的恩赐</span>
   <span class="cd">9月26日 · 导言原文与全季总览</span>
   <span class="cg">{INTRO_GIST}</span>
 </a></li>''']
-    for n in nos[1:]:
+    for n in nos_all[1:]:
         ds = dates_for(n); mr, mt = mem_of(n)
-        cards.append(f'''<li class="tli"><span class="node" aria-hidden="true"></span><a class="card" href="#l{n}" data-l="{n}" data-start="{ds[0].isoformat()}" data-memref="{html.escape(mr)}" data-mem="{html.escape(qnest(mt))}">
-  <span class="top"><span class="no">第{n}课</span><span class="wk" hidden>✦ 本周学课</span><span class="ctag" hidden>今天下午开始新课</span></span>
+        q264_cards.append(f'''<li class="tli"><span class="node" aria-hidden="true"></span><a class="card" href="#l{n}" data-l="l{n}" data-no="{n}" data-start="{ds[0].isoformat()}" data-memref="{html.escape(mr)}" data-mem="{html.escape(qnest(mt))}">
+  <span class="top"><span class="no">第{n}课</span></span>
   <span class="ct">{lesson_title(mods[n])}</span>
   <span class="cd"><span class="cdd">{md(ds[0])}—{md(ds[6])}</span> · {md(ds[0] + datetime.timedelta(days=7))}安息日</span>
   <span class="cg">{lesson_gist(mods[n])}</span>
   {dots}
 </a></li>''')
-    home = f'''<section id="home" class="home" data-title="学课目录 · 预言的恩赐">
+
+    home = f'''<section id="home" class="home" data-title="学课目录 · 重大的启示预言">
   <header class="ctitle">
-    <p class="label">安息日学研经指引 · 2026年第4季（10—12月）</p>
-    <h1>预言的恩赐</h1>
-    <p class="hsub">导言 + 13 课 · 每课都有学课原文与逐日解读</p>
+    <p class="label">安息日学研经指引 · 全部学课</p>
+    <h1>安息日学</h1>
+    <p class="hsub">轻点下方季度卡片切换，每课皆含学课原文、逐日解读与互动打卡</p>
   </header>
-  <div class="season"><span class="bar"><i></i></span><p class="bartxt"><span class="s-read">读完打卡 0 天</span><span>全季 91 天</span></p></div>
-  <div class="hgrid">
-    <div class="hside">
-      <a class="feature" id="hfeat" href="#l1" hidden>
-        <span class="label f-k"></span>
-        <b class="f-t"></b>
-        <span class="f-d"></span>
-        <span class="f-m"><span class="f-mt"></span><cite class="f-mr"></cite></span>
-        <span class="fdays" data-week></span>
-        <span class="cta"><span class="f-go"></span>{I_RIGHT}</span>
-      </a>
-      <details class="hlead fold">
-        <summary><span class="label">关于本季</span><span class="fs">这一季在讲什么</span>{I_DOWN}</summary>
-        <p>罪关上了伊甸园的门，却没有让上帝就此沉默。祂在园中呼唤“你在哪里？”<span class="ref">（创3:9）</span>，先知们一个接一个回答“我在这里，请差遣我！”<span class="ref">（赛6:8）</span>。本季十三课，讲的就是这位不肯沉默的上帝：祂借着先知说话，借着圣经存话，借着儿子亲自来说，又借着圣灵一直说到末时。</p>
-        <p>点任意一课进入：页面顶上可以在“原文”和“解读”之间切换，也可以直接跳到某一天。</p>
-      </details>
+  <div class="qswitch" role="tablist" aria-label="选择学课季度">
+    <button type="button" class="qtab on" role="tab" aria-selected="true" data-qtab="q271">
+      <span class="qt-top"><span class="qt-b">✦ 本季在学</span><span class="qt-q">2027年第1季</span></span>
+      <span class="qt-t">重大的启示预言</span>
+      <span class="qt-d">2026.12.26 — 2027.3.26 · 导言 + 13 课</span>
+    </button>
+    <button type="button" class="qtab" role="tab" aria-selected="false" data-qtab="q264">
+      <span class="qt-top"><span class="qt-b">往季归档</span><span class="qt-q">2026年第4季</span></span>
+      <span class="qt-t">预言的恩赐</span>
+      <span class="qt-d">2026.9.26 — 12.25 · 导言 + 13 课</span>
+    </button>
+  </div>
+  <div class="qpanel" data-qpanel="q271">
+    <div class="season" data-pre="q271l"><span class="bar"><i></i></span><p class="bartxt"><span class="s-read">读完打卡 0 天</span><span>全季 91 天</span></p></div>
+    <div class="hgrid">
+      <div class="hside">
+        <a class="feature" id="hfeat" href="#q271l1" hidden>
+          <span class="label f-k"></span>
+          <b class="f-t"></b>
+          <span class="f-d"></span>
+          <span class="f-m"><span class="f-mt"></span><cite class="f-mr"></cite></span>
+          <span class="fdays" data-week></span>
+          <span class="cta"><span class="f-go"></span>{I_RIGHT}</span>
+        </a>
+        <details class="hlead fold">
+          <summary><span class="label">关于本季</span><span class="fs">2027年第1季在讲什么</span>{I_DOWN}</summary>
+          <p>启示预言不是拿来吓唬人的末日预告，而是天父拉开帘幕，叫儿女在世道动荡时定睛仰望已经得胜、必要再来的救主耶稣<span class="ref">（但2:28；启1:1、3）</span>。本季十三课顺着《但以理书》、马太福音第24章与《启示录》，带我们用圣经自己的历史研究法与以经解经，在每一幅异象中央看见基督。</p>
+          <p>点任意一课进入：页面顶上可以在“原文”和“解读”之间切换，本季另配 20 张高清昼夜双色矢量逻辑图与原话对碰卡片。</p>
+        </details>
+      </div>
+      <ol class="tl cards" data-q="q271">{"".join(q271_cards)}</ol>
     </div>
-    <ol class="tl cards">{"".join(cards)}</ol>
+  </div>
+  <div class="qpanel" data-qpanel="q264" hidden>
+    <div class="season" data-pre="l"><span class="bar"><i></i></span><p class="bartxt"><span class="s-read">读完打卡 0 天</span><span>全季 91 天</span></p></div>
+    <div class="hgrid">
+      <div class="hside">
+        <div class="qarch-card">
+          <span class="label">2026年第4季 · 往季归档</span>
+          <b>预言的恩赐</b>
+          <p>2026年9月26日 — 12月25日。全部导言、13课原文与解读、你的历史打卡、笔记与朗读录音均完整保留，随时可重温。</p>
+        </div>
+        <details class="hlead fold">
+          <summary><span class="label">关于上季</span><span class="fs">2026年第4季在讲什么</span>{I_DOWN}</summary>
+          <p>罪关上了伊甸园的门，却没有让上帝就此沉默。祂在园中呼唤“你在哪里？”<span class="ref">（创3:9）</span>，先知们一个接一个回答“我在这里，请差遣我！”<span class="ref">（赛6:8）</span>。本季十三课，讲的就是这位不肯沉默的上帝：祂借着先知说话，借着圣经存话，借着儿子亲自来说，又借着圣灵一直说到末时。</p>
+        </details>
+      </div>
+      <ol class="tl cards" data-q="q264">{"".join(q264_cards)}</ol>
+    </div>
   </div>
   <p class="credit">整理制作 · Ethan（HangZhou_XG）</p>
 </section>'''
+
     lessons = []
-    for n in nos:
+    # 2027 Q1 课次容器
+    for n in nos_all:
+        def pn271(k, dirn):
+            if k not in nos_all: return '<span></span>'
+            arrow = I_LEFT if dirn < 0 else I_RIGHT
+            return (f'<a class="pncard {"prev" if dirn < 0 else "next"}" href="#q271l{k}"><small>{"上一课" if dirn < 0 else "下一课"}</small>'
+                    f'<b>{lab(k)} · {q271_titles[k]}</b>{arrow}</a>')
+        bottom = f'<nav class="lnext" aria-label="上一课下一课">{pn271(n - 1, -1)}{pn271(n + 1, 1)}</nav>'
+        ptitle = '本季导言' if n == 0 else f'第{n}课《{q271_titles[n]}》'
+        lessons.append(f'<div class="lesson" id="q271l{n}" data-q="q271" data-title="{ptitle} · 重大的启示预言">\n{modernize(q271_frags[n], n, q271_titles[n])}\n{bottom}\n</div>')
+
+    # 2026 Q4 课次容器（原 ID 保留，线上版由 online.py 拆为按需懒加载包）
+    for n in nos_all:
         def pn(k, dirn):
-            if k not in nos: return '<span></span>'
+            if k not in nos_all: return '<span></span>'
             arrow = I_LEFT if dirn < 0 else I_RIGHT
             return (f'<a class="pncard {"prev" if dirn < 0 else "next"}" href="#l{k}"><small>{"上一课" if dirn < 0 else "下一课"}</small>'
                     f'<b>{lab(k)} · {titles[k]}</b>{arrow}</a>')
         bottom = f'<nav class="lnext" aria-label="上一课下一课">{pn(n - 1, -1)}{pn(n + 1, 1)}</nav>'
         ptitle = '本季导言' if n == 0 else f'第{n}课《{titles[n]}》'
-        lessons.append(f'<div class="lesson" id="l{n}" data-title="{ptitle} · 预言的恩赐">\n{modernize(frags[n], n, titles[n])}\n{bottom}\n</div>')
+        lessons.append(f'<div class="lesson" id="l{n}" data-q="q264" data-title="{ptitle} · 预言的恩赐">\n{modernize(frags[n], n, titles[n])}\n{bottom}\n</div>')
+
     ui = dict(logo=lamb.logo(32), user=I_USER, down=I_DOWN, search=I_SEARCH, aa=AA, refresh=I_REFRESH, image=I_IMAGE, book=I_BOOK, spark=I_SPARK, heart=I_HEART, nhealth=len(health_data.ITEMS), note=I_NOTE, chat=I_CHAT,
               nqa=len(qa_data.ITEMS), nsongs=len(songs()))
-    body = welcome.welcome_html(titles, ui) + '\n' + qa_new_html() + '\n' + homeui() + audio_cfg() + '\n' + gift_html() + '\n' + with_bible(home + '\n' + '\n'.join(lessons) + '\n' + qa_pages() + '\n' + music_page() + '\n' + ask_page()) + '\n' + bible_page() + '\n' + health_page()
-    out = shell('预言的恩赐 · 全季研读', '安息日学2026年第4季《预言的恩赐》全季十三课逐日研读与学课原文合集。', body, True)
+    body = welcome.welcome_html(q271_titles, ui) + '\n' + qa_new_html() + '\n' + homeui() + audio_cfg() + '\n' + gift_html() + '\n' + with_bible(home + '\n' + '\n'.join(lessons) + '\n' + qa_pages() + '\n' + music_page() + '\n' + ask_page()) + '\n' + bible_page() + '\n' + health_page()
+    out = shell('重大的启示预言 · 安息日学研读', '安息日学2027年第1季《重大的启示预言》与2026年第4季《预言的恩赐》全季逐日研读与学课原文合集。', body, True)
     tmp = os.path.join(Q4, '_all.html')
     open(tmp, 'w', encoding='utf-8').write(out)
     dst = os.path.join(OUT, 'gift-of-prophecy-all.html')

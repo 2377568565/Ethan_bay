@@ -1,83 +1,85 @@
-"""欢迎页（网站首页）：黎明的光 + 今日经文（从本季学课中随机选出，点一下换一节）+ 今日学课（进度环）+ 四个入口 + 研读星星。"""
-import os, re, random, html, importlib, sys
+"""欢迎页（网站首页）：黎明的光 + 今日经文（从本季2027 Q1《重大的启示预言》学课中随机选出，点一下换一节）+ 今日学课（进度环）+ 四个入口 + 研读星星。"""
+import os, re, html, importlib, sys
 
 Q4 = os.path.dirname(os.path.abspath(__file__))
+Q271 = os.path.normpath(os.path.join(Q4, '..', 'q271'))
 
-# 候选经文（和合本）。只有能在某一课（解读或原文）里找到的经文才会进入经文池。
+# 2027 Q1《重大的启示预言》候选补充经文（和合本上帝版）。只有能在某一课（解读或原文）里找到的经文才会进入经文池。
 VERSES = [
- ('太11:29', '我心里柔和谦卑，你们当负我的轭，学我的样式；这样，你们心里就必得享安息。'),
- ('约14:3', '我若去为你们预备了地方，就必再来接你们到我那里去，我在哪里，叫你们也在那里。'),
- ('启21:4', '上帝要擦去他们一切的眼泪；不再有死亡，也不再有悲哀、哭号、疼痛，因为以前的事都过去了。'),
- ('赛41:10', '你不要害怕，因为我与你同在；不要惊惶，因为我是你的上帝。我必坚固你，我必帮助你，我必用我公义的右手扶持你。'),
- ('哀3:22', '我们不至消灭，是出于耶和华诸般的慈爱，是因他的怜悯不至断绝。每早晨这都是新的；你的诚实极其广大！', '哀3:22、23'),
- ('提后2:13', '我们纵然失信，他仍是可信的，因为他不能背乎自己。'),
- ('来13:5', '我总不撇下你，也不丢弃你。'),
- ('林后1:3', '愿颂赞归与我们的主耶稣基督的父上帝，就是发慈悲的父，赐各样安慰的上帝。我们在一切患难中，他就安慰我们，叫我们能用上帝所赐的安慰去安慰那遭各样患难的人。', '林后1:3、4'),
- ('诗34:8', '你们要尝尝主恩的滋味，便知道他是美善；投靠他的人有福了！'),
- ('耶15:16', '我得着你的言语就当食物吃了；你的言语是我心中的欢喜快乐。'),
- ('诗119:105', '你的话是我脚前的灯，是我路上的光。'),
- ('约8:32', '你们必晓得真理，真理必叫你们得以自由。'),
- ('约20:29', '那没有看见就信的有福了。'),
- ('路24:32', '在路上，他和我们说话，给我们讲解圣经的时候，我们的心岂不是火热的吗？'),
- ('罗8:32', '上帝既不爱惜自己的儿子，为我们众人舍了，岂不也把万物和他一同白白地赐给我们吗？'),
- ('诗8:3', '我观看你指头所造的天，并你所陈设的月亮星宿，便说：人算什么，你竟顾念他！世人算什么，你竟眷顾他！', '诗8:3、4'),
- ('启22:17', '圣灵和新妇都说：“来！”听见的人也该说：“来！”口渴的人也当来；愿意的都可以白白取生命的水喝。'),
- ('彼后3:9', '主所应许的尚未成就，有人以为他是耽延，其实不是耽延，乃是宽容你们，不愿有一人沉沦，乃愿人人都悔改。'),
- ('结33:11', '我指着我的永生起誓，我断不喜悦恶人死亡，惟喜悦恶人转离所行的道而活。'),
- ('赛58:11', '耶和华也必时常引导你，在干旱之地使你心满意足，骨头强壮；你必像浇灌的园子，又像水流不绝的泉源。'),
- ('撒上7:12', '到如今耶和华都帮助我们。'),
- ('太5:16', '你们的光也当这样照在人前，叫他们看见你们的好行为，便将荣耀归给你们在天上的父。'),
- ('约1:14', '道成了肉身，住在我们中间，充充满满地有恩典有真理。我们也见过他的荣光，正是父独生子的荣光。'),
- ('赛55:10、11', '我口所出的话也必如此，决不徒然返回，却要成就我所喜悦的，在我发他去成就的事上必然亨通。', '赛55:11'),
- ('彼后1:19', '我们并有先知更确的预言，如同灯照在暗处，你们在这预言上留意，直等到天发亮，晨星在你们心里出现的时候，才是好的。'),
+ ('赛46:10', '我从起初指明末后的事，从古时言明未成的事，说：我的筹算必立定；凡我所喜悦的，我必成就。'),
  ('启1:3', '念这书上预言的和那些听见又遵守其中所记载的，都是有福的，因为日期近了。'),
- ('帖前5:20', '不要藐视先知的讲论。但要凡事察验，善美的要持守。', '帖前5:20、21'),
- ('赛40:1', '你们的上帝说：你们要安慰，安慰我的百姓。'),
- ('士4:14', '起来！今日就是耶和华将西西拉交在你手的日子。耶和华岂不在你前头行吗？'),
- ('创3:9', '耶和华上帝呼唤那人，对他说：“你在哪里？”'),
- ('雅5:7、8', '你们也当忍耐，坚固你们的心，因为主来的日子近了。', '雅5:8'),
- ('约17:21', '使他们都合而为一。正如你父在我里面，我在你里面，使他们也在我们里面，叫世人可以信你差了我来。'),
- ('约13:35', '你们若有彼此相爱的心，众人因此就认出你们是我的门徒了。'),
- ('罗10:13', '凡求告主名的就必得救。'),
- ('林前2:2', '因为我曾定了主意，在你们中间不知道别的，只知道耶稣基督并他钉十字架。'),
- ('弗4:13', '直等到我们众人在真道上同归于一，认识上帝的儿子，得以长大成人，满有基督长成的身量。'),
+ ('彼后1:19', '我们并有先知更确的预言，如同灯照在暗处。你们在这预言上留意，直等到天发亮，晨星在你们心里出现的时候，才是好的。'),
+ ('约14:29', '现在事情还没有成就，我预先告诉你们，叫你们到事情成就的时候就可以信。'),
+ ('约14:3', '我若去为你们预备了地方，就必再来接你们到我那里去，我在哪里，叫你们也在那里。'),
+ ('路24:32', '在路上，他和我们说话，给我们讲解圣经的时候，我们的心岂不是火热的吗？'),
+ ('但2:44', '当那列王在位的时候，天上的上帝必另立一国，永不败坏，也不归别国的人，却要打碎灭绝那一切国，这国必存到永远。'),
+ ('但7:22', '直到亘古常在者来给至高者的圣民伸冤，圣民得国的时候就到了。'),
+ ('约一2:1', '若有人犯罪，在父那里我们有一位中保，就是那义者耶稣基督。'),
+ ('罗8:1', '如今，那些在基督耶稣里的就不定罪了。'),
+ ('来4:16', '所以我们只管坦然无惧地来到施恩的宝座前，为要得怜恤，蒙恩惠，作随时的帮助。'),
+ ('来7:25', '凡靠着他进到上帝面前的人，他都能拯救到底；因为他是长远活着，替他们祈求。'),
+ ('启12:11', '弟兄胜过它，是因羔羊的血和自己所见证的道。他们虽至于死，也不爱惜性命。'),
+ ('启14:6', '我又看见另有一位天使飞在空中，有永远的福音要传给住在地上的人，就是各国、各族、各方、各民。'),
+ ('启17:14', '他们与羔羊争战，羔羊必胜过他们，因为羔羊是万主之主、万王之王。同着羔羊的，就是蒙召、被选、有忠心的，也必得胜。'),
+ ('太24:35', '天地要废去，我的话却不能废去。'),
+ ('帖前4:16', '因为主必亲自从天降临，有呼叫的声音和天使长的声音，又有上帝的号吹响；那在基督里死了的人必先复活。'),
+ ('启21:4', '上帝要擦去他们一切的眼泪；不再有死亡，也不再有悲哀、哭号、疼痛，因为以前的事都过去了。'),
+ ('启22:20', '证明这事的说：“是了，我必快来！”阿们！主耶稣啊，我愿你来！'),
+ ('林后5:17', '若有人在基督里，他就是新造的人，旧事已过，都变成新的了。'),
+ ('诗119:105', '你的话是我脚前的灯，是我路上的光。'),
+ ('腓1:6', '我深信那在你们心里动了善工的，必成全这工，直到耶稣基督的日子。'),
+ ('赛41:10', '你不要害怕，因为我与你同在；不要惊惶，因为我是你的上帝。我必坚固你，我必帮助你，我必用我公义的右手扶持你。'),
+ ('彼后3:9', '主所应许的尚未成就，有人以为他是耽延，其实不是耽延，乃是宽容你们，不愿有一人沉沦，乃愿人人都悔改。'),
+ ('约一1:9', '我们若认自己的罪，上帝是信实的，是公义的，必要赦免我们的罪，洗净我们一切的不义。'),
 ]
 
-MEMORY_L1 = ('来1:1', '上帝既在古时借着众先知多次多方地晓谕列祖，就在这末世借着他儿子晓谕我们。', '来1:1、2')
+BOOK_SHORT = {
+    '但以理书': '但', '利未记': '利', '马太福音': '太', '启示录': '启',
+    '提多书': '多', '以弗所书': '弗', '以赛亚书': '赛', '历代志下': '代下',
+    '哥林多前书': '林前', '罗马书': '罗', '路加福音': '路', '约翰一书': '约一',
+    '希伯来书': '来', '阿摩司书': '摩', '约珥书': '珥', '提摩太后书': '提后',
+}
 
-BOOK_SHORT = {'以赛亚书':'赛','历代志下':'代下','哥林多前书':'林前','启示录':'启','罗马书':'罗','路加福音':'路',
-              '约翰一书':'约壹','希伯来书':'来','阿摩司书':'摩','约珥书':'珥','提摩太后书':'提后'}
 
-def _corpus():
-    """每课的全部文字（解读数据 + 学课原文），经文冒号统一为半角。"""
-    full = open(os.path.join(Q4, 'full.txt'), encoding='utf-8').read()
-    pages = re.split(r'===== PDF页 (\d+) =====', full)
-    pg = {int(pages[i]): pages[i + 1] for i in range(1, len(pages), 2)}
+def _q271_corpus():
+    """2027 Q1 每课的全部文字（解读数据 + 原文 JSON），经文冒号统一为半角。"""
+    import json
+    ss_path = os.path.join(Q4, '.work', 'ss-2027-01', 'structured.json')
+    ss = json.load(open(ss_path, encoding='utf-8')) if os.path.exists(ss_path) else {'lessons': []}
+    by_no = {ls['no']: ls for ls in ss.get('lessons', [])}
     out = {}
     for n in range(1, 14):
-        first = 6 + 7 * (n - 1)
-        txt = ''.join(pg.get(p, '') for p in range(first, first + 7))
-        for f in ([f'l{n:02d}.py'] + (['l01_frag.html'] if n == 1 else [])):
-            p = os.path.join(Q4, 'data', f)
-            if os.path.exists(p): txt += open(p, encoding='utf-8').read()
+        txt = ''
+        if n in by_no:
+            txt += json.dumps(by_no[n], ensure_ascii=False)
+        p = os.path.join(Q271, 'data', f'l{n:02d}.py')
+        if os.path.exists(p):
+            txt += open(p, encoding='utf-8').read()
         out[n] = re.sub(r'\s+', '', txt).replace('：', ':')
     return out
 
+
 def pool(titles):
-    """返回 [(显示经文出处, 经文, 课号)]；每节经文归到第一次提到它的那一课。"""
-    corp = _corpus()
+    """返回 [(显示经文出处, 经文, 课号)]；使用 2027 Q1 全季 13 课存心节 + 精选经文池。"""
+    corp = _q271_corpus()
     res = []
-    sys.path.insert(0, os.path.join(Q4, 'data'))
-    mems = {1: MEMORY_L1}
-    for n in range(2, 14):
-        L = importlib.import_module(f'l{n:02d}').L
+    seen = set()
+    import importlib.util
+    q271_data = os.path.join(Q271, 'data')
+    for n in range(1, 14):
+        spec = importlib.util.spec_from_file_location(f'q271_w_l{n:02d}', os.path.join(q271_data, f'l{n:02d}.py'))
+        spec_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(spec_mod)
+        L = spec_mod.L
         b = re.match(r'(\D+)(.*)', L['mem_ref'])
-        mems[n] = (None, L['mem'], BOOK_SHORT.get(b.group(1), b.group(1)) + b.group(2))
-    for n, (_, t, disp) in mems.items():
-        res.append((disp, t, n))
+        disp = (BOOK_SHORT.get(b.group(1), b.group(1)) + b.group(2)) if b else L['mem_ref']
+        res.append((disp, L['mem'], n))
+        seen.add(disp)
     for v in VERSES:
         ref, text = v[0], v[1]
         disp = v[2] if len(v) > 2 else ref
+        if disp in seen:
+            continue
         pat = re.escape(ref) + r'(?!\d)'
         hit = next((n for n in range(1, 14) if re.search(pat, corp[n])), None)
         if hit is None and '、' not in ref:
@@ -89,7 +91,9 @@ def pool(titles):
             print('  经文池跳过（课文中未提及）:', ref, file=sys.stderr)
             continue
         res.append((disp, text, hit))
+        seen.add(disp)
     return res
+
 
 # 欢迎页“本站累计访问 N 人次”的起点：换成自己计数之前不蒜子上的数字（2026-10-01 为 368）。
 # 同步任务第一次运行时会从不蒜子取最新的数字存进 data/ask.json（hits0），网页优先用那个。
@@ -97,9 +101,8 @@ VISITS_BASE = 368
 
 
 def welcome_html(titles, ui):
-    """欢迎页 = 网站的首页（2026-10 新设计“黎明的光”）：上半部是光和今日经文（点经文换一节），下半部是今日学课和四个入口。
-    ui：render.py 传进来的图标和数字（I_BOOK 等、问答篇数、诗歌首数）。"""
-    items = ''.join(f'<li data-r="{html.escape(r)}" data-l="{n}" data-t="{html.escape(titles[n])}">{html.escape(t.replace("“", "‘").replace("”", "’"))}</li>'
+    """欢迎页 = 网站的首页（“黎明的光”）：上半部是光和今日经文（点经文换一节），下半部是今日学课和四个入口。"""
+    items = ''.join(f'<li data-r="{html.escape(r)}" data-l="q271l{n}" data-no="{n}" data-t="{html.escape(titles[n])}">{html.escape(t.replace("“", "‘").replace("”", "’"))}</li>'
                     for r, t, n in pool(titles))
     stars = ''.join('<i><svg viewBox="-11 -11 22 22"><path d="M0-10C1-2 2-1 10 0C2 1 1 2 0 10C-1 2-2 1-10 0C-2-1-1-2 0-10Z"/></svg></i>' for _ in range(12))
     ring = ('<span class="wring" aria-hidden="true"><svg viewBox="0 0 62 62"><circle class="bgc" cx="31" cy="31" r="27"/>'
@@ -112,8 +115,8 @@ def welcome_html(titles, ui):
     <span class="wtr"><button class="glass" type="button" data-rsearch aria-label="搜索全季内容">{ui['search']}</button><button class="glass" type="button" data-rsettings aria-label="字号与夜间模式">{ui['aa']}</button></span>
   </div>
   <div class="whin">
-    <p class="weyebrow">安息日学研经指引 · 2026年第4季</p>
-    <h2 id="wtitle" class="wtitle">预言的恩赐</h2>
+    <p class="weyebrow">安息日学研经指引 · 2027年第1季</p>
+    <h2 id="wtitle" class="wtitle">重大的启示预言</h2>
     <span class="wrule" aria-hidden="true"></span>
     <div class="wverse" role="button" tabindex="0" aria-label="今日经文：轻点换一节">
       <blockquote class="wvt"></blockquote>
@@ -124,10 +127,10 @@ def welcome_html(titles, ui):
 </section>
 <div class="wmain">
   <div class="wgreet"><b class="whello">平安</b><span class="wdate"></span></div>
-  <a class="wtoday" id="wgo" href="#l1"><span class="wt-tx"><span class="l1"></span><b class="l2"></b><small class="l3"></small></span>{ring}</a>
-  <p class="wclass" hidden><a href="#l1"></a></p>
+  <a class="wtoday" id="wgo" href="#q271l1"><span class="wt-tx"><span class="l1"></span><b class="l2"></b><small class="l3"></small></span>{ring}</a>
+  <p class="wclass" hidden><a href="#q271l1"></a></p>
   <nav class="wtiles" aria-label="栏目">
-    <a class="wtile" href="#home">{ui['book']}<b>学课目录</b><small>导言 + 13 课</small></a>
+    <a class="wtile" href="#home">{ui['book']}<b>学课目录</b><small>2027 Q1 · 含往季</small></a>
     <a class="wtile egg" href="#qa">{ui['spark']}<b>问题彩蛋</b><small>{ui['nqa']} 篇深度解答</small></a>
     <a class="wtile" href="#health">{ui['heart']}<b>健康</b><small>{ui['nhealth']} 篇科学分析</small></a>
     <a class="wtile" href="#ask">{ui['chat']}<b>提问区</b><small>一起问，一起查考</small></a>

@@ -57,7 +57,7 @@
       '<div class="q4c-box"><p class="q4c-wait">正在生成图片……</p><img alt="分享图片" hidden></div>'+
       '<div class="q4c-cp" hidden><p class="q4c-step"><i>2</i>再发一段文字（点链接就能打开）</p><pre class="q4c-txt"></pre></div>'+
       '<p class="q4c-done" aria-live="polite"></p>'+
-      '<div class="q4c-btns"><button type="button" class="ok q4c-cb" hidden>复制文字</button><a class="q4c-dl" download="预言的恩赐.jpg" hidden>保存图片</a><button type="button" data-close>关闭</button></div></div>';
+      '<div class="q4c-btns"><button type="button" class="ok q4c-cb" hidden>复制文字</button><a class="q4c-dl" download="重大的启示预言.jpg" hidden>保存图片</a><button type="button" data-close>关闭</button></div></div>';
     if(document.body)document.body.appendChild(SH);
     SH.addEventListener('click',function(e){
       if(e.target.closest('[data-close]')){close();return;}
@@ -132,7 +132,7 @@
 
   /* ---- 原来的三种图（1080×1440） ---- */
   function drawVerse(ctx,c){
-    frame(ctx,1440,'预言的恩赐 · 经文');
+    frame(ctx,1440,'重大的启示预言 · 经文');
     ctx.fillStyle='rgba(185,142,53,.3)';ctx.font='900 200px '+SERIF;ctx.textAlign='left';ctx.fillText('“',PAD-36,350);
     var txt=clean(c.text).replace(/\n/g,'').replace(/^“|”$/g,''),lh=1.7,f=null;
     for(var s=66;s>=34;s-=2){ctx.font='600 '+s+'px '+SERIF;var ls=wrap(ctx,txt,W-2*PAD);if(ls.length*s*lh<=620){f={s:s,lines:ls};break;}}   // 经文区：360–980，下面留给出处
@@ -182,7 +182,7 @@
   }
   function drawQuote(ctx,c,H,L,B){
     var p=PAL[c.col]||PAL.lesson,cx=L.al==='center'?W/2:PAD;
-    frame(ctx,H,'预言的恩赐 · '+p.name,p);
+    frame(ctx,H,'重大的启示预言 · '+p.name,p);
     var top0=220,avail=H-330-40-top0,y0=top0+Math.max(0,(avail-B.h)/2);
     ctx.fillStyle=p.g;ctx.globalAlpha=.28;ctx.font='900 200px '+SERIF;ctx.textAlign=L.al==='center'?'center':'left';ctx.fillText('“',L.al==='center'?W/2:PAD-24,y0+150);ctx.globalAlpha=1;
     var end=block(ctx,L.lines,L.s,L.lh,cx,y0+120+L.s*0.95,L.al,'#2B2118',L.w+' '+L.s+'px '+SERIF);
@@ -213,7 +213,7 @@
     var g=ctx.createLinearGradient(0,0,0,HB);g.addColorStop(0,'#111A2E');g.addColorStop(.55,'#2B3354');g.addColorStop(.86,'#8C6A55');g.addColorStop(1,'#E8BE7C');
     ctx.fillStyle=g;ctx.fillRect(0,0,W,HB);stars(ctx,90,HB,c.col==='health'?11:5);
     var gl=ctx.createRadialGradient(W/2,HB+40,10,W/2,HB+40,560);gl.addColorStop(0,'rgba(255,226,160,.85)');gl.addColorStop(.4,'rgba(255,214,140,.25)');gl.addColorStop(1,'rgba(255,214,140,0)');ctx.fillStyle=gl;ctx.fillRect(0,0,W,HB);
-    ctx.textAlign='center';ctx.fillStyle='#E6C98B';ctx.font='700 28px '+SANS;ctx.fillText('预言的恩赐 · 安息日学研读',W/2,120);
+    ctx.textAlign='center';ctx.fillStyle='#E6C98B';ctx.font='700 28px '+SANS;ctx.fillText('重大的启示预言 · 安息日学研读',W/2,120);
     ctx.fillStyle='rgba(230,201,139,.75)';ctx.font='600 24px '+SANS;ctx.fillText(C.k,W/2,166);
     ctx.fillStyle='#FFF8E8';ctx.font='900 '+(C.name.length>2?132:168)+'px '+SERIF;ctx.fillText(C.name,W/2,350);
     ctx.fillStyle='#FFF1D6';ctx.font='700 40px '+SERIF;ctx.fillText(C.tag[0],W/2,440);

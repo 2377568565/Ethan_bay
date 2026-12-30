@@ -2,7 +2,8 @@
 // 取各课正文和主程序：先看手机里（IndexedDB 'q4lz'）有没有，没有才下载（失败隔 2 秒重试，最多 3 次），下载的存起来；
 // 网页骨架读完后，把正文放回每课的 <main>，再运行主程序。旧版本的文件 15 秒后从手机里删掉。
 (function(){
-var B=%B%,J=%J%,K=[B,J],P;
+var B=%B%,J=%J%,Q4=%Q4%,K=[B,J],P;
+window.Q4_LAZY_Q264=Q4;
 function db(){if(!P)P=new Promise(function(ok){try{var r=indexedDB.open('q4lz',1);r.onupgradeneeded=function(){r.result.createObjectStore('f');};
  r.onsuccess=function(){ok(r.result);};r.onerror=r.onblocked=function(){ok(null);};}catch(e){ok(null);}});return P;}
 function tx(m,f){return db().then(function(d){if(!d)return null;return new Promise(function(ok){

@@ -25,28 +25,35 @@ name = put(m.group(1).encode('utf-8'), 'json')
 h = h[:m.start()] + f'<script type="application/json" id="bdata" data-src="{name}"></script>' + h[m.end():]
 # 正文字体（两个各约 400 KB）不在首屏抢网速：脚本就绪后才给 html 加上 wf，这时 --serif 才用到它们（字体会自动换上）
 h = h.replace('</head>', '<style>html:not(.wf){--serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif}</style>\n</head>', 1)
-# 各课正文（<main> 里面，约 1.2 MB）和主程序（约 220 KB）拆成带内容哈希的独立文件：
-# 首页只剩骨架；这两份由开头的小脚本取来（手机里存过就直接用，没有才下载），放回原处后再运行主程序。
-# 网站每次发布，读者只需重新下载骨架；正文和程序只有真的改了（换了名字）才重新下载。
-lz = {}
-for n in range(0, 14):
-    i = h.index(f'<div class="lesson" id="l{n}"')
-    a = h.index('<main>', i) + len('<main>'); b = h.index('</main>', a)
-    assert h.index('<div class="layout">', i) < a < h.index('</div>', h.index('<nav class="lnext"', i)) and '<script' not in h[a:b]
-    lz[f'l{n}'] = h[a:b]
-    h = h[:a] + h[b:]
-bname = put(json.dumps(lz, ensure_ascii=False, separators=(',', ':')).encode('utf-8'), 'json')
+# 各课正文（<main> 里面）和主程序拆成带内容哈希的独立文件：
+# 首屏仅加载当前季（2027 Q1: q271l0..q271l13）正文与主程序，保持中国大陆极速首屏；
+# 往季（2026 Q4: l0..l13）拆成独立按需懒加载包（点到往季或旧书签时才下载并缓存在本机 q4keep）。
+def extract_mains(html_text, ids):
+    out = {}
+    for lid in ids:
+        i = html_text.index(f'<div class="lesson" id="{lid}"')
+        a = html_text.index('<main>', i) + len('<main>')
+        b = html_text.index('</main>', a)
+        assert html_text.index('<div class="layout">', i) < a < html_text.index('</div>', html_text.index('<nav class="lnext"', i)) and '<script' not in html_text[a:b]
+        out[lid] = html_text[a:b]
+        html_text = html_text[:a] + html_text[b:]
+    return html_text, out
+
+h, lz_cur = extract_mains(h, [f'q271l{n}' for n in range(0, 14)])
+h, lz_q4 = extract_mains(h, [f'l{n}' for n in range(0, 14)])
+bname = put(json.dumps(lz_cur, ensure_ascii=False, separators=(',', ':')).encode('utf-8'), 'json')
+q4name = put(json.dumps(lz_q4, ensure_ascii=False, separators=(',', ':')).encode('utf-8'), 'json')
 big = [m for m in re.finditer(r'<script>(.*?)</script>', h, re.S) if len(m.group(1)) > 100000]
 assert len(big) == 1
 m = big[0]
 jname = put(m.group(1).encode('utf-8'), 'js')
 h = h[:m.start()] + h[m.end():]
 boot = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'boot.js'), encoding='utf-8').read()
-boot = re.sub(r'(?m)^\s*//.*\n', '', boot).replace('%B%', json.dumps(bname)).replace('%J%', json.dumps(jname))
+boot = re.sub(r'(?m)^\s*//.*\n', '', boot).replace('%B%', json.dumps(bname)).replace('%J%', json.dumps(jname)).replace('%Q4%', json.dumps(q4name))
 assert '<style>' in h
 h = h.replace('<style>', '<script>' + boot + '</script>\n<style>', 1)
 open(os.path.join(root, 'index.html'), 'w', encoding='utf-8').write(h)
-keep = set(re.findall(r'site/[0-9a-f]{10}\.\w+', h))
+keep = set(re.findall(r'site/[0-9a-f]{10}\.\w+', h)) | {q4name}
 for f in os.listdir(os.path.join(root, 'site')):
     if f'site/{f}' not in keep and os.path.isfile(os.path.join(root, 'site', f)): os.remove(os.path.join(root, 'site', f))   # site/bible 等文件夹不动
-print('index.html', len(h.encode()), sorted(keep))
+print('index.html', len(h.encode()), 'cur_json:', bname, len(json.dumps(lz_cur)), 'q4_lazy:', q4name, len(json.dumps(lz_q4)), sorted(keep))

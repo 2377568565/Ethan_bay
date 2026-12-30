@@ -123,7 +123,7 @@ html.wopen .rprog{opacity:0}
 .wacct.in{color:#F3D98F;border-color:rgba(243,217,143,.5)}
 .whin{position:relative;z-index:2;display:grid;justify-items:center}
 .weyebrow{margin:0 0 10px;font-size:11.5px;letter-spacing:.26em;white-space:nowrap;color:rgba(246,238,220,.66);text-shadow:none}
-.wtitle{margin:0 0 0 .14em;font-family:var(--serif);font-weight:900;font-size:clamp(36px,10vw,46px);line-height:1.15;letter-spacing:.14em;text-shadow:none;
+.wtitle{margin:0 0 0 .08em;font-family:var(--serif);font-weight:900;font-size:clamp(28px,8.2vw,42px);line-height:1.18;letter-spacing:.08em;text-shadow:none;
   background:linear-gradient(100deg,#E9D6A3 0%,#C9A45C 28%,#FFF4D6 48%,#C9A45C 68%,#E9D6A3 100%);background-size:220% 100%;
   -webkit-background-clip:text;background-clip:text;color:transparent;background-position:110% 0}
 .wtitle.glint{animation:foil 2.4s cubic-bezier(.45,.05,.35,1) both}   /* 脚本每 9 秒加一次：扫过一道光；其余时间完全静止，不占一帧 */
@@ -626,7 +626,7 @@ html.rv .rvl.in{opacity:1;transform:none}
   .mark{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:14px;color:#E6C98B;
     background:radial-gradient(90% 90% at 50% 100%,rgba(201,164,92,.45),transparent 60%),linear-gradient(160deg,#18213A,#0E1426);box-shadow:inset 0 0 0 1px rgba(233,214,163,.2)}
   .mark .ic{width:24px;height:24px}
-  .brand b{display:block;font-family:var(--serif);font-weight:900;font-size:19px;letter-spacing:.1em;line-height:1.3}
+  .brand b{display:block;font-family:var(--serif);font-weight:900;font-size:16.5px;letter-spacing:.04em;line-height:1.3;white-space:nowrap}
   .brand small{display:block;font-size:11.5px;color:var(--muted);letter-spacing:.08em}
   .side .sbtn,.snav a,.snav button{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:48px;height:46px;padding:0;border:0;border-radius:12px;background:none;
     font:500 15px/1.2 var(--sans);color:var(--ink-2);text-decoration:none;cursor:pointer;transition:background .2s,color .2s}
@@ -683,7 +683,7 @@ html.rv .rvl.in{opacity:1;transform:none}
   .wtop .wtr{display:none}
   .wacct{display:none}
   .weyebrow{font-size:13px;margin-bottom:18px}
-  .wtitle{font-size:clamp(58px,6vw,84px);letter-spacing:.18em;margin-left:.18em}
+  .wtitle{font-size:clamp(46px,5.2vw,72px);letter-spacing:.12em;margin-left:.12em}
   .wrule{width:64px;margin:22px auto 18px}
   .wverse{max-width:34em}
   .wvt{font-size:1.32rem}
@@ -951,6 +951,98 @@ html.cvok .tl .tli{content-visibility:auto;contain-intrinsic-height:auto 150px}
 .side .mplayer{transform:none;will-change:auto}
 html.android .mplayer{-webkit-backdrop-filter:none;backdrop-filter:none;background-color:rgba(14,20,38,.97)}
 @media (prefers-reduced-motion:reduce){.wtitle{animation:none}.mplayer,.ttsbar{transition:none}}
+
+/* ---------- 2027 Q1 双季度切换器 + 升级版以经解经卡片 + 昼夜双色矢量图 + 全局排版防溢出 ---------- */
+.day>.lens{counter-increment:lens}.day>.lens>h3::before{counter-increment:none}
+.prose,.prose p,.lens,.qa,.ans,.pairs li,.shift li,.acts li{min-width:0;max-width:100%}
+.ref{white-space:normal}.he,.gk{white-space:normal;overflow-wrap:anywhere}
+@media (max-width:600px){.tbl td:first-child,.tbl th:first-child{white-space:normal;min-width:96px}}
+
+/* 双季度切换卡片（#home 顶部） */
+.qswitch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 22px}
+.qtab{position:relative;display:grid;gap:4px;text-align:left;padding:13px 14px 12px;border-radius:18px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;box-shadow:var(--shadow);transition:transform .24s var(--ease),opacity .24s var(--ease)}
+.qtab:hover{border-color:var(--gold-2)}
+.qtab:active{transform:scale(.985)}
+.qtab .qt-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+@media (max-width:520px){.qtab .qt-top{flex-direction:column;align-items:flex-start;gap:4px}}
+.qtab .qt-b{display:inline-flex;align-items:center;gap:3px;font-size:.68rem;font-weight:700;letter-spacing:.06em;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+.qtab .qt-q{font-size:.72rem;color:var(--muted);font-weight:600;letter-spacing:.04em}
+.qtab .qt-t{font-family:var(--serif);font-weight:900;font-size:clamp(.98rem,3.6vw,1.22rem);line-height:1.3;color:var(--ink);margin-top:2px}
+.qtab .qt-d{font-size:.74rem;color:var(--muted);line-height:1.45}
+.qtab.on{border-color:var(--gold);background:linear-gradient(155deg,color-mix(in srgb,var(--gold-soft) 72%,var(--surface)),var(--surface));box-shadow:0 6px 24px color-mix(in srgb,var(--gold) 14%,transparent)}
+.qtab.on .qt-b{background:var(--gold);color:var(--paper)}
+.qtab.on .qt-q{color:var(--gold)}
+.qpanel[hidden]{display:none}
+.qarch-card{display:grid;gap:6px;padding:18px 20px;border-radius:20px;border:1px solid var(--rule);background:var(--surface);box-shadow:var(--shadow)}
+.qarch-card .label{color:var(--muted)}
+.qarch-card b{font-family:var(--serif);font-size:1.18rem;color:var(--ink)}
+.qarch-card p{margin:0;font-size:.88rem;line-height:1.65;color:var(--ink-2)}
+.q4load{padding:64px 16px;text-align:center;color:var(--muted);font-size:.94rem}
+.pkr-qhd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 2px 10px;padding:8px 12px;border-radius:12px;background:var(--paper);border:1px solid var(--rule);font-size:.82rem;color:var(--ink-2)}
+.pkr-qhd b{color:var(--ink);font-family:var(--serif)}
+.pkr-qhd button{border:1px solid var(--gold-2);background:var(--gold-soft);color:var(--gold);border-radius:999px;padding:3px 10px;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer}
+@media (min-width:1024px){
+  .qswitch{gap:16px;margin:18px 0 28px}
+  .qtab{padding:18px 22px 16px;gap:6px}
+  .qtab:hover{transform:translateY(-2px);box-shadow:var(--shadow-2)}
+  .qtab .qt-t{font-size:1.34rem}
+  .qtab .qt-d{font-size:.82rem}
+}
+
+/* 升级版以经解经卡片（方向A原话对碰 + 方向B串珠） */
+.pairs li.pcard{display:grid;gap:10px;padding:15px 16px}
+.pq-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}
+.pq-tag{font-size:.72rem;font-weight:700;letter-spacing:.08em;color:var(--gold);background:var(--gold-soft);padding:2px 9px;border-radius:999px}
+.pq-r{font-size:.82rem;font-weight:600;color:var(--slate)}.pq-r .x{color:var(--gold);margin:0 4px}
+.pq-h{margin:0;font-family:var(--serif);font-weight:700;font-size:1.05rem;line-height:1.45;color:var(--ink)}
+.pq-vs{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:var(--paper);border:1px solid var(--rule)}
+.pq-v{display:grid;gap:2px;font-size:.92rem;line-height:1.7;color:var(--ink-2)}
+.pq-v+.pq-v{padding-top:6px;border-top:1px dashed var(--rule)}
+.pq-vc{font-size:.78rem;font-weight:700;color:var(--slate)}
+.pq-vt b{color:var(--ink)}
+.pq-go{margin:0;display:flex;gap:7px;align-items:flex-start;font-size:.94rem;line-height:1.78;color:var(--ink)}
+.pq-ar{color:var(--gold);font-weight:900;flex:none;line-height:1.7}
+
+/* 内联逻辑 SVG 插图卡片（自动适配昼夜双色） */
+.qfig{margin:14px 0 4px;padding:14px 14px 12px;border-radius:16px;background:var(--surface);border:1px solid var(--rule);box-shadow:var(--shadow)}
+@media (max-width:520px){.qfig{padding:12px 8px 10px}}
+.qfig-t{font-family:var(--serif);font-weight:700;font-size:.96rem;line-height:1.45;color:var(--ink);margin:0 0 10px;padding:0 2px}
+.qfig-t::before{content:"✦";color:var(--gold);font-size:.82rem;margin-right:6px;vertical-align:.05em}
+.qfig .qfig-c{margin:9px 2px 0;font-size:.83rem;line-height:1.65;color:var(--muted)}
+.qsvg{display:block;width:100%;height:auto;font-family:var(--sans)}
+.qs-card{fill:var(--paper);stroke:var(--rule);stroke-width:1.1}
+.qs-gold{fill:var(--gold-soft);stroke:var(--gold-2);stroke-width:1.2}
+.qs-hi{fill:var(--gold-soft);stroke:var(--gold);stroke-width:1.5}
+.qs-pill-s{fill:var(--slate-soft);stroke:var(--slate);stroke-width:.8}
+.qs-pill-a{fill:var(--accent-soft);stroke:var(--accent);stroke-width:.8}
+.qs-gap{fill:var(--surface-2);stroke:var(--rule);stroke-width:1;stroke-dasharray:4 4}
+.qs-m-gold{fill:var(--gold-soft);stroke:var(--gold);stroke-width:1.3}
+.qs-m-silv{fill:var(--surface-2);stroke:var(--muted);stroke-width:1.2}
+.qs-m-brz{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.1}
+.qs-m-iron{fill:var(--slate-soft);stroke:var(--slate);stroke-width:1.2}
+.qs-m-clay{fill:var(--paper);stroke:var(--muted);stroke-width:1.2;stroke-dasharray:5 3}
+.qs-rule{stroke:var(--rule);stroke-width:1}.qs-axis{stroke:var(--gold-2);stroke-width:1.6}
+.qs-vgrid{stroke:var(--rule);stroke-width:.8;stroke-dasharray:3 4;opacity:.7}
+.qs-dash{stroke:var(--gold-2);stroke-width:1.2;stroke-dasharray:3 3}
+.qs-dot{fill:var(--gold)}.qs-arr{fill:none;stroke:var(--gold);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.qs-arr2{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+.qs-link{fill:none;stroke:var(--gold-2);stroke-width:1.4;opacity:.85}
+.qs-halo{fill:var(--gold-soft);stroke:var(--gold-2);stroke-width:1.2;stroke-dasharray:4 4}
+.qs-center{fill:var(--gold);stroke:var(--gold-2);stroke-width:1.5}
+.qt-h{font-size:13px;font-weight:700;fill:var(--muted);letter-spacing:.08em}
+.qt-b{font-size:13.5px;font-weight:700;fill:var(--ink)}
+.qt-hi{font-size:14px;font-weight:700;fill:var(--gold)}
+.qt-k{font-size:13px;font-weight:700;fill:var(--ink)}
+.qt-m{font-size:12px;fill:var(--ink-2)}
+.qt-s{font-size:12px;fill:var(--ink-2)}
+.qt-p{font-size:11.5px;font-weight:700;fill:var(--ink)}
+.qt-xs{font-size:11px;fill:var(--muted)}
+.qt-cap{font-size:11px;fill:var(--muted)}
+.qt-muted{font-size:11.5px;fill:var(--muted)}
+.qt-warn{font-size:11.2px;font-weight:600;fill:var(--accent)}
+.qt-ok{font-size:11.5px;font-weight:700;fill:var(--ok)}
+.qt-ct{font-size:17.5px;font-weight:900;fill:var(--paper);font-family:var(--serif)}
+.qt-cs{font-size:11.2px;font-weight:600;fill:var(--paper);opacity:.94}
 /* 安卓：弹出面板后面的遮罩、首页星空上的玻璃按钮不再做背景模糊（背后的星光在动，模糊每一帧都要重算） */
 html.android .hconf-bg,html.android .bpop-bg,html.android .gift-bg{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(8,12,30,.6)}
 html.android .glass,html.android .wshuf{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.14)}
