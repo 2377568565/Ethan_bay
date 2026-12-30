@@ -18047,10 +18047,9 @@ window.Q4Hub=(function(){
       .then(function(){mark();emit();return H.S;},function(e){loading=null;throw e;});
     return loading;
   };
-  // 访问计数：打开网页时投一条不带身份的 {h:1}；同一台设备 10 分钟内只算一次；自动测试的浏览器不算
+  // 访问计数：每次打开网页投一条不带身份的 {h:1}；自动测试的浏览器不算
   H.hit=function(){
     if(!H.ok||navigator.webdriver)return;
-    var last=+get('hit')||0;if(Date.now()-last<6e5&&Date.now()>last)return;set('hit',String(Date.now()));
     net(fetch(RELAY+'/'+TOPIC,{method:'POST',body:JSON.stringify({h:1,id:A.rid('h')})}).then(function(r){if(!r.ok)throw {code:'HTTP_'+r.status};return r.json();}))
       .then(function(m){if(H.S)return A.merge(H.S,[m]).then(emit);},function(){});
   };
