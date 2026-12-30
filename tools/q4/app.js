@@ -705,7 +705,7 @@ window.Q4Hub=(function(){
   var A=window.Q4Ask,cfg=document.querySelector('.askpage');
   function get(k){try{return localStorage.getItem('q4:'+k);}catch(e){return null;}}
   function set(k,v){try{localStorage.setItem('q4:'+k,v);}catch(e){}}
-  var TOPIC=(cfg&&cfg.dataset.topic)||'',RELAY=((cfg&&cfg.dataset.relay)||'').replace(/\/+$/,''),DATA=(cfg&&cfg.dataset.data)||'';
+  var TOPIC=(cfg&&cfg.dataset.topic)||'',RELAY=((cfg&&cfg.dataset.relay)||'').replace(/\/+$/,''),DATA=(location.protocol!=='file:'?new URL('data/ask.json',location.href).href:(cfg&&cfg.dataset.data)||'');
   var H={S:null,uid:'',admin:false,relayOk:true,get:get,set:set,online:(cfg&&cfg.dataset.online)||'',
     ok:!!(A&&TOPIC&&RELAY&&DATA&&location.protocol!=='file:'&&window.crypto&&crypto.subtle&&window.TextEncoder&&window.fetch&&window.Promise)};
   var K=null,loading=null,loadedAt=0,subs=[];
@@ -1691,7 +1691,7 @@ window.Q4Hub=(function(){
   function unb64u(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
   function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2);}).join('');}
   function fnv(s){var h=0x811c9dc5;for(var i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),0x01000193)>>>0;}return h.toString(36)+'.'+s.length;}
-  var VURL=H.online+'data/vault.json';
+  var VURL=(location.protocol!=='file:'?new URL('data/vault.json',location.href).href:H.online+'data/vault.json');
   var NOTE=/^(?:q\d{3})?l\d+-(sab|sun|mon|tue|wed|thu|fri)-[qe]\d+$/,CHUNK=600;
   var DID=get('did');if(!DID){DID=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);set('did',DID);}   // 这台设备的编号（研读时间按设备分开记，再加起来）
   var OTHERS={};   // 账号里其他设备的研读时间（本周 s，本周以前累计 b）
