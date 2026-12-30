@@ -9,7 +9,9 @@ const ADMINS = path.join(ROOT, 'data', 'ask-admins.json');
 const VAULT = path.join(ROOT, 'data', 'vault.json');   // 账号同步的加密数据单独放，平时打开网页的人不用下载
 const OUT = name => path.join(ROOT, 'data', name);
 const TOPIC = process.env.Q4_TOPIC;
-const RELAY = (process.env.Q4_RELAY || 'https://ntfy.envs.net').replace(/\/+$/, '');
+const RELAYS = (process.env.Q4_RELAYS || process.env.Q4_RELAY || 'https://ntfy.envs.net,https://ntfy.tedomum.fr')
+  .split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
+const ORIGIN = 'https://dawnlight.abrdns.com';
 
 function readJSON(f, d) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } }
 async function fetchText(url) {
@@ -69,8 +71,39 @@ function checkinsCSV(S) {
   const before = JSON.stringify(S);
   S.admins = readJSON(ADMINS, []).filter(u => /^[0-9a-f]{32}$/.test(u));
   const since = S.last ? Math.max(0, S.last - 120) : 'all';
-  const txt = await fetchText(`${RELAY}/${TOPIC}/json?poll=1&since=${since}`);
-  const msgs = txt.split('\n').map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean);
+  const msgs = [], okRelays = [], badRelays = [];
+  for (const relay of RELAYS) {
+    try {
+      const txt = await fetchText(`${relay}/${TOPIC}/json?poll=1&since=${since}`);
+      const part = txt.split('\n').map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean);
+      msgs.push(...part);
+      okRelays.push(`${relay}(${part.length})`);
+    } catch (e) {
+      badRelays.push(`${relay}: ${e.message || e}`);
+      console.log(`::warning::中转站拉取失败 ${relay}: ${e.message || e}`);
+    }
+  }
+  if (!okRelays.length) throw new Error(`全部中转站均不可用：${badRelays.join('；')}`);
+  console.log(`中转站状态：正常 ${okRelays.join('、')}` + (badRelays.length ? `；异常 ${badRelays.join('；')}` : ''));
+  // 防静默断流主动探测：若超过 24 小时没有任何新消息（或手动传 --probe），模拟浏览器带 Origin 发 POST 自检
+  const needProbe = process.argv.includes('--probe') || (!process.env.Q4_RELAY && !process.env.Q4_RELAYS && S.last && Date.now() / 1000 - S.last > 24 * 3600);
+  let probeFail = false;
+  if (needProbe) {
+    const tmp = 'q4probe-' + Math.random().toString(36).slice(2, 10), probeOk = [], probeBad = [];
+    for (const relay of RELAYS) {
+      try {
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
+        const r = await fetch(`${relay}/${tmp}`, { method: 'POST', signal: ctl.signal, headers: { Origin: ORIGIN }, body: JSON.stringify({ h: 1, id: 'h_probe000000' }) });
+        clearTimeout(t);
+        const acao = r.headers.get('access-control-allow-origin') || '';
+        if (r.ok && (acao === '*' || acao === ORIGIN)) probeOk.push(relay);
+        else probeBad.push(`${relay}: HTTP ${r.status} ACAO=${acao || '缺失'}`);
+      } catch (e) { probeBad.push(`${relay}: ${e.message || e}`); }
+    }
+    console.log(`浏览器跨域 POST 自检：通过 ${probeOk.length}/${RELAYS.length}` + (probeBad.length ? `；失败 ${probeBad.join('；')}` : ''));
+    if (probeBad.length) console.log(`::warning::中转站浏览器 POST 自检异常：${probeBad.join('；')}`);
+    if (!probeOk.length) probeFail = true;
+  }
   const out = await Q4Ask.merge(S, msgs);
   if (!S.hits0 && !process.env.Q4_RELAY) {
     const pv = await busuanziPV();
@@ -83,12 +116,18 @@ function checkinsCSV(S) {
   // 表格每次都按当前存档重新导出，内容没变就不动文件（表格格式升级后也会自动补上）
   const sheets = { 'ask.csv': askCSV(S), 'discuss.csv': discussCSV(S), 'checkins.csv': checkinsCSV(S) };
   const stale = Object.keys(sheets).filter(f => { try { return fs.readFileSync(OUT(f), 'utf8') !== sheets[f]; } catch (e) { return true; } });
-  if (JSON.stringify(S) === before && fs.existsSync(DATA) && !stale.length) { console.log('没有变化'); return; }
+  if (JSON.stringify(S) === before && fs.existsSync(DATA) && !stale.length) {
+    console.log('没有变化');
+    if (probeFail) throw new Error('所有中转站均拒绝浏览器跨域 POST，请尽快切换备用中转站');
+    return;
+  }
   // 只有访问人次变了：攒着，离上次保存不到 4 小时就先不写（每写一次网站就重新发布一次，读者的手机要把整个网站重新下载一遍）。
   // 不会少算：下次从上次保存的位置重新读中转站（保留 12 小时），同样的消息会再算进来。
   const B = JSON.parse(before), vol = o => { const { hits, seen, last, updated, ...rest } = o; return JSON.stringify(rest); };
   if (fs.existsSync(DATA) && !stale.length && vol(S) === vol(B) && B.last && Date.now() / 1000 - B.last < 4 * 3600) {
-    console.log(`只有访问人次变化（+${S.hits - B.hits}），离上次保存不到 4 小时，先不保存`); return;
+    console.log(`只有访问人次变化（+${S.hits - B.hits}），离上次保存不到 4 小时，先不保存`);
+    if (probeFail) throw new Error('所有中转站均拒绝浏览器跨域 POST，请尽快切换备用中转站');
+    return;
   }
   fs.mkdirSync(path.dirname(DATA), { recursive: true });
   if (JSON.stringify(S) !== before || !fs.existsSync(DATA)) {
@@ -99,4 +138,5 @@ function checkinsCSV(S) {
   }
   for (const f of stale) fs.writeFileSync(OUT(f), sheets[f]);
   console.log(`已写入：问题 ${S.questions.length} 个，回复 ${S.replies.length} 条，讨论回答 ${S.answers.length} 条，打卡 ${Object.values(S.checks).reduce((n, a) => n + a.length, 0)} 次，账号 ${Object.keys(S.accounts).length} 个，访问 ${(S.hits0 || 0) + S.hits} 人次` + (stale.length ? `；更新表格 ${stale.join('、')}` : ''));
+  if (probeFail) throw new Error('所有中转站均拒绝浏览器跨域 POST，请尽快切换备用中转站');
 })().catch(e => { console.error(e); process.exit(1); });

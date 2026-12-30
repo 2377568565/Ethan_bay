@@ -16707,7 +16707,7 @@ html.tbhide .bb-act{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 </div>
 <div class="lesson" id="ask" data-title="提问区 · 问题彩蛋">
 <nav class="pbar" aria-label="提问区"><a class="pb-back" href="#qa"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg><span>问题彩蛋</span></a><span class="pb-t">提问区</span><span class="pb-r"><button class="pb-ib" type="button" data-share="ask" aria-label="分享提问区"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18.5" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.3 10.8 15.7 6.7M8.3 13.2l7.4 4.1" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></span></nav>
-<section class="askpage" data-topic="q4ask-c656a4ca18696d0b" data-relay="https://ntfy.envs.net" data-data="https://dawnlight.abrdns.com/data/ask.json" data-online="https://dawnlight.abrdns.com/">
+<section class="askpage" data-topic="q4ask-c656a4ca18696d0b" data-relay="https://ntfy.envs.net,https://ntfy.tedomum.fr" data-data="https://dawnlight.abrdns.com/data/ask.json" data-online="https://dawnlight.abrdns.com/">
   <header class="askhead">
     <p class="eyebrow">问题彩蛋 · 提问区</p>
     <h1>提问区</h1>
@@ -17999,9 +17999,10 @@ window.Q4Hub=(function(){
   var A=window.Q4Ask,cfg=document.querySelector('.askpage');
   function get(k){try{return localStorage.getItem('q4:'+k);}catch(e){return null;}}
   function set(k,v){try{localStorage.setItem('q4:'+k,v);}catch(e){}}
-  var TOPIC=(cfg&&cfg.dataset.topic)||'',RELAY=((cfg&&cfg.dataset.relay)||'').replace(/\/+$/,''),DATA=(location.protocol!=='file:'?new URL('data/ask.json',location.href).href:(cfg&&cfg.dataset.data)||'');
+  var TOPIC=(cfg&&cfg.dataset.topic)||'',RELAYS=((cfg&&cfg.dataset.relay)||'').split(',').map(function(s){return s.trim().replace(/\/+$/,'');}).filter(Boolean),RELAY=RELAYS[0]||'',DATA=(location.protocol!=='file:'?new URL('data/ask.json',location.href).href:(cfg&&cfg.dataset.data)||'');
+  var relIdx=0;   // 当前首选的中转节点下标；某个节点超时/报错时自动切到备用节点
   var H={S:null,uid:'',admin:false,relayOk:true,get:get,set:set,online:(cfg&&cfg.dataset.online)||'',
-    ok:!!(A&&TOPIC&&RELAY&&DATA&&location.protocol!=='file:'&&window.crypto&&crypto.subtle&&window.TextEncoder&&window.fetch&&window.Promise)};
+    ok:!!(A&&TOPIC&&RELAYS.length&&DATA&&location.protocol!=='file:'&&window.crypto&&crypto.subtle&&window.TextEncoder&&window.fetch&&window.Promise)};
   var K=null,loading=null,loadedAt=0,subs=[];
   // 上次读到的共享数据（问题、打卡、访问人次等）存在手机里：打开网页先显示它，网上的最新数据到了再更新
   try{var C0=JSON.parse(get('askc')||'null');if(C0&&C0.v===1&&H.ok){H.S=A.norm(C0);H.cached=true;}}catch(e){}
@@ -18032,7 +18033,18 @@ window.Q4Hub=(function(){
     if(!H.ok)return Promise.reject({code:location.protocol==='file:'?'FILE':(TOPIC&&A?'OLD':'CONFIG')});
     return A.keys({get:get,set:set}).then(function(k){K=k;H.uid=k.uid;mark();return k;});
   };
-  // 最新数据 = GitHub 上的存档 + 中转站里还没存档的新消息（中转站只保留 12 小时，存档任务会定时把它们写进 GitHub）
+  function postRelays(body){   // 按“当前可用节点 → 其余节点”顺序自动故障切换
+    var order=[],n=RELAYS.length;for(var i=0;i<n;i++)order.push((relIdx+i)%n);
+    var lastErr=null;
+    return order.reduce(function(chain,idx){
+      return chain.catch(function(){
+        var base=RELAYS[idx];
+        return net(fetch(base+'/'+TOPIC,{method:'POST',body:body}).then(function(r){if(!r.ok)throw {code:'HTTP_'+r.status};return r.json();}),n>1?8000:20000)
+          .then(function(m){relIdx=idx;RELAY=base;return m;},function(e){lastErr=e;throw e;});
+      });
+    },Promise.reject()).catch(function(e){throw lastErr||e;});
+  }
+  // 最新数据 = GitHub 上的存档 + 各中转节点里还没存档的新消息（双节点并行拉取并按消息 ID 去重）
   H.load=function(force){
     if(!H.ok)return Promise.reject({code:location.protocol==='file:'?'FILE':(TOPIC&&A?'OLD':'CONFIG')});
     if(loading)return loading;
@@ -18041,8 +18053,14 @@ window.Q4Hub=(function(){
       if(r.status===404)return A.empty();if(!r.ok)throw {code:'HTTP_'+r.status};return r.json();
     })).then(function(d){
       var S=A.norm(d||A.empty()),since=S.last?Math.max(0,S.last-120):'12h';
-      return net(fetch(RELAY+'/'+TOPIC+'/json?poll=1&since='+since,{cache:'no-store'}).then(function(r){if(!r.ok)throw {code:'HTTP_'+r.status};return r.text();}))
-        .then(function(t){H.relayOk=true;return A.merge(S,lines(t));},function(){H.relayOk=false;}).then(function(){return S;});
+      var okCount=0,all=[];
+      return Promise.all(RELAYS.map(function(base){
+        return net(fetch(base+'/'+TOPIC+'/json?poll=1&since='+since,{cache:'no-store'}).then(function(r){if(!r.ok)throw {code:'HTTP_'+r.status};return r.text();}),RELAYS.length>1?9000:20000)
+          .then(function(t){okCount++;all=all.concat(lines(t));},function(){});
+      })).then(function(){
+        H.relayOk=okCount>0;
+        return okCount?A.merge(S,all):null;
+      }).then(function(){return S;});
     }).then(function(S){H.S=S;H.cached=false;loadedAt=Date.now();loading=null;saveCache(S);return H.who();})
       .then(function(){mark();emit();return H.S;},function(e){loading=null;throw e;});
     return loading;
@@ -18050,13 +18068,13 @@ window.Q4Hub=(function(){
   // 访问计数：每次打开网页投一条不带身份的 {h:1}；自动测试的浏览器不算
   H.hit=function(){
     if(!H.ok||navigator.webdriver)return;
-    net(fetch(RELAY+'/'+TOPIC,{method:'POST',body:JSON.stringify({h:1,id:A.rid('h')})}).then(function(r){if(!r.ok)throw {code:'HTTP_'+r.status};return r.json();}))
+    postRelays(JSON.stringify({h:1,id:A.rid('h')}))
       .then(function(m){if(H.S)return A.merge(H.S,[m]).then(emit);},function(){});
   };
   // 签名后投进中转站，再马上用到本机数据上
   H.post=function(P){
     return H.ensure().then(function(k){return A.sign(k,P);}).then(function(body){
-      return net(fetch(RELAY+'/'+TOPIC,{method:'POST',body:body}).then(function(r){if(!r.ok)throw {code:'HTTP_'+r.status};return r.json();}));
+      return postRelays(body);
     }).then(function(m){
       H.relayOk=true;if(!H.S)H.S=A.empty();
       return A.merge(H.S,[m]).then(function(out){var w=out[0]&&out[0].why;mark();emit();if(w)throw {code:'REJECT',message:w};});
