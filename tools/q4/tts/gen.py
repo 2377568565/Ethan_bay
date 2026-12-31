@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SR = 24000
 PAUSE_HEAD = 0.6    # 标题后停顿（秒）
 PAUSE_PARA = 0.38   # 段落之间停顿
+ABR = False
 
 
 def fphash(fps):
@@ -249,8 +250,9 @@ def finish(uid, src, audio, starts, fps, outdir, bitrate='32k'):
     os.makedirs(outdir, exist_ok=True)
     mp3 = os.path.join(outdir, uid + '.mp3')
     pcm = (np.clip(audio, -1, 1) * 32767).astype('<i2').tobytes()
+    enc_args = ['-b:a', bitrate] + (['-abr', '1'] if ABR else [])
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-',
-                    '-ar', '24000', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', bitrate, mp3], input=pcm, check=True)
+                    '-ar', '24000', '-ac', '1', '-c:a', 'libmp3lame'] + enc_args + [mp3], input=pcm, check=True)
     meta = {'d': round(dur, 2), 'h': fphash(fps), 'n': len(fps), 't': starts, 'src': src}
     with open(os.path.join(outdir, uid + '.json'), 'w') as f:
         json.dump(meta, f)
@@ -323,6 +325,7 @@ def main():
     ap.add_argument('--model-dir', default='')
     ap.add_argument('--repo-dir', default='')
     ap.add_argument('--bitrate', default='32k')
+    ap.add_argument('--abr', action='store_true', help='使用 MP3 ABR 动态码率（如 20k ABR，体积更小且人声更清晰）')
     ap.add_argument('--make-prompt', default='', help='CosyVoice-300M-SFT 模型目录（配合 --voice m 或 w）')
     ap.add_argument('--script', default='script.json', help='朗读稿：script.json（学课）或 script-health.json（健康栏目）')
     ap.add_argument('--speed', type=float, default=1.0, help='CosyVoice 语速，1＝正常')
@@ -338,8 +341,9 @@ def main():
     if a.make_prompt:
         make_prompt(a.repo_dir, a.make_prompt, a.voice)
         return
-    global PAUSE, CHUNK
+    global PAUSE, CHUNK, ABR
     CHUNK = a.chunk
+    ABR = a.abr
     if a.pauses:
         x = [float(v) for v in a.pauses.split(',')]
         PAUSE = {'sent': x[0], 'para': x[1], 'head': x[2]}
@@ -351,7 +355,7 @@ def main():
         units = [u for u in units if u['kind'] in a.kinds.split(',')]
     if a.lessons:
         ls = set(a.lessons.split(','))
-        units = [u for u in units if re.match(r'(?:l|qa)(\d+)', u['id']) and re.match(r'(?:l|qa)(\d+)', u['id'])[1] in ls]
+        units = [u for u in units if re.match(r'(?:q\d{3})?(?:l|qa)(\d+)', u['id']) and re.match(r'(?:q\d{3})?(?:l|qa)(\d+)', u['id'])[1] in ls]
     if not units:
         raise SystemExit('没有要合成的内容')
     if a.engine == 'kokoro':

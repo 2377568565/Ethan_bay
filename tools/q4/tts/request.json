@@ -1,23 +1,21 @@
 {
- "note": "健康栏目 15《胃不好、吃不胖》全文朗读（2026-11-12，用户选定的 C 女声：VoxCPM2 设计的声音，提示音 voices/vx-dw.wav）。约 2.0 万字，分 10 份并行合成，拼好后存 audio/vx-w/h15。朗读稿由 tools/q4/tts/health_speech.py 生成。",
- "out": "audio/vx-w",
+ "note": "2027年第1季《重大的启示预言》全季预录朗读（导言+第1–13课，共201段/约34.6万字，沿用用户选定的 D 女声 Kokoro zf_001；采用 20k ABR 单声道 MP3 兼顾人声清晰度与仓库体积，预计约 176 MB）。",
+ "out": "audio/kk-f",
  "check": false,
  "jobs": [
-  {
-   "engine": "voxcpm",
-   "voice": "dw",
-   "design": "",
-   "kinds": "",
-   "lessons": "",
-   "name": "",
-   "script": "script-health.json",
-   "speed": "1",
-   "pauses": "0.25,0.6,0.9",
-   "chunk": "150",
-   "maxblocks": "0",
-   "instruct": "",
-   "ids": "h15",
-   "parts": 10
-  }
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "0", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "1", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "2", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "3", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "4", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "5", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "6", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "7", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "8", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "9", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "10", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "11", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "12", "bitrate": "20k", "abr": true},
+  {"name": "", "engine": "kokoro", "voice": "zf_001", "script": "script-q271.json", "ids": "", "kinds": "yw,jd", "lessons": "13", "bitrate": "20k", "abr": true}
  ]
 }

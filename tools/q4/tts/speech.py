@@ -230,12 +230,16 @@ def fingerprint(t):
     return re.sub(r'\s+', '', t)[:12]
 
 
-def units(tree):
+def units(tree, quarter='q4'):
     for L in tree.root.walk():
         if 'lesson' not in L.cls or not L.attrs.get('id'):
             continue
         lid = L.attrs['id']
-        if lid in ('ask', 'home', 'qa'):
+        if lid in ('ask', 'home', 'qa', 'health', 'bible', 'music'):
+            continue
+        if quarter == 'q271' and not lid.startswith('q271l'):
+            continue
+        if quarter == 'q4' and lid.startswith('q271l'):
             continue
         for s in L.walk():
             c = s.cls
@@ -243,15 +247,22 @@ def units(tree):
                 yield s.attrs['id'], 'yw', s
             elif s.tag == 'section' and 'day' in c and s.attrs.get('id'):
                 yield s.attrs['id'], 'jd', s
+            elif s.tag == 'section' and 'ov' in c and s.attrs.get('id'):
+                yield s.attrs['id'], 'yw', s
             elif s.tag == 'article' and 'qna' in c:
                 yield s.attrs.get('id') or lid, 'qa', s
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--quarter', default='q4', choices=['q4', 'q271'])
+    args = ap.parse_args()
+    out_path = os.path.join(HERE, 'script-q271.json' if args.quarter == 'q271' else 'script.json')
     tree = Tree()
     tree.feed(open(PAGE, encoding='utf-8').read())
     out = []
-    for uid, kind, sec in units(tree):
+    for uid, kind, sec in units(tree, args.quarter):
         bl = []
         for b in blocks(sec):
             raw = ws(b.text())
@@ -260,11 +271,11 @@ def main():
                 continue
             bl.append({'fp': fingerprint(raw), 'say': say(raw)})
         out.append({'id': uid, 'kind': kind, 'blocks': bl})
-    with open(OUT, 'w', encoding='utf-8') as f:
+    with open(out_path, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=0)
     n = {k: sum(1 for u in out if u['kind'] == k) for k in ('yw', 'jd', 'qa')}
     ch = {k: sum(len(b['say']) for u in out if u['kind'] == k for b in u['blocks']) for k in ('yw', 'jd', 'qa')}
-    print(f'朗读稿：原文 {n["yw"]} 天（{ch["yw"]} 字），解读 {n["jd"]} 段（{ch["jd"]} 字），问答 {n["qa"]} 篇（{ch["qa"]} 字）→ {os.path.relpath(OUT, ROOT)}')
+    print(f'朗读稿（{args.quarter}）：原文/总览 {n["yw"]} 段（{ch["yw"]} 字），解读 {n["jd"]} 段（{ch["jd"]} 字），问答 {n["qa"]} 篇（{ch["qa"]} 字）→ {os.path.relpath(out_path, ROOT)}')
 
 
 if __name__ == '__main__':
