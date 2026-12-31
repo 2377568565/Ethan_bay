@@ -1,6 +1,6 @@
 const C_SITE = 'q4-site-v1';
 const C_PAGE = 'q4-pages-v6';
-const KEEP = [C_SITE, C_PAGE];
+const KEEP = [C_SITE, C_PAGE, 'q4-music'];
 
 self.addEventListener('install', function() {
   self.skipWaiting();

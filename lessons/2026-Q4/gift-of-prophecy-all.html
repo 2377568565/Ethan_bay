@@ -19504,7 +19504,8 @@ window.Q4Hub=(function(){
   function ordered(){if(!FOLDERS.length)return SONGS;var o=[];flist().forEach(function(f){o=o.concat(inFolder(f.id));});return o;}
   var A=new Audio();A.preload='auto';
   var cur='',queue=[],loop=get('mloop')==='1',shuf=get('mshuf')==='1',q='';
-  var want=false,buf=null,bufPct=-1,waitT=null,pre={},rate=[],rateT=null,tapAt=0,MAXWAIT=7000;   // 缓冲最多等 7 秒就先播起来   // want：想让它播着；buf：网速跟不上时先停下来缓冲；pre：提前下载好的下一首
+  var want=false,buf=null,bufPct=-1,bufH=0,bufNeed=0,waitT=null,pre={},preErr={},rate=[],rateT=null,tapAt=0,stalls=0,lastStallAt=0,retryN=0,retryT=null,lastGrowAt=0,lastH=-1,fastFill=false;
+  var INIT_CUSHION=3,INIT_MAXWAIT=6000,REBUF_BASE=12,REBUF_DEEP=20,REBUF_MAXWAIT=20000,HARD_MAXWAIT=35000,STALL_DEAD=12000;   // 刚点播等 3 秒快开；播到一半卡住则先攒够 12/20 秒再续播，避免“等 7 秒只播 1 秒”死循环
   var mini=el('div','mplayer');mini.hidden=true;mini.setAttribute('role','region');mini.setAttribute('aria-label','正在播放的音乐');
   mini.innerHTML='<a class="mp-go" href="#music" aria-label="回到音乐"><span class="mp-ic" aria-hidden="true">♪</span><span class="mp-tt"><span class="mp-t"></span><span class="mp-s"></span></span></a>'+
     '<button type="button" class="mp-prev" aria-label="上一首"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M5 5h2.4v14H5zM20 5v14L8.6 12z"/></svg></button>'+
@@ -19606,7 +19607,7 @@ window.Q4Hub=(function(){
     var x=byId[id];if(!x)return;
     if(!playable(x)){toast(NOPLAY);return;}
     if(id!==cur){
-      cur=id;stopBuf();rate=[];tapAt=Date.now();
+      cur=id;stopBuf();clearTimeout(retryT);retryT=null;rate=[];stalls=0;lastStallAt=0;retryN=0;fastFill=false;tapAt=Date.now();
       Object.keys(pre).forEach(function(k){var o=pre[k];if(!o.url){if(o.ctl)o.ctl.abort();delete pre[k];}});   // 后台还没下载完的先停掉，网速全给选中的这首
       var u=urlOf(x);if(saved[u])touch(u);
       if(pre[id]&&pre[id].url)A.src=pre[id].url;   // 提前下载好的：直接从手机里播
@@ -19629,49 +19630,80 @@ window.Q4Hub=(function(){
     media();paint();
   }
   function go(){var p=A.play();if(p&&p.catch)p.catch(function(e){if(e&&e.name==='NotAllowedError'){want=false;stopBuf();}paint();});}
-  function hold(){want=false;stopBuf();A.pause();paint();}   // 使用者按了暂停
-  /* 网速跟不上时：与其一卡一卡，不如先停下来多缓冲一些。
-     按最近几秒的下载速度估算：已缓冲的部分够撑到整首下载完，就接着播，之后不会再卡；
-     但最多只等 7 秒（刚点播放时从点的那一刻算起），到时间就先播起来 */
+  function hold(){want=false;stopBuf();clearTimeout(retryT);retryT=null;A.pause();paint();}   // 使用者按了暂停
+  /* 网速跟不上时：宁可一次多攒一段缓冲，也不要“卡一下停 7 秒、只播 1 秒又卡”。
+     刚点播时攒 3 秒尽快开声；播到一半卡住时按卡顿次数攒 12 秒或 20 秒再续播。 */
   function ahead(){var b=A.buffered,t=A.currentTime;for(var i=0;i<b.length;i++)if(b.start(i)<=t+0.5&&b.end(i)>t)return b.end(i)-t;return 0;}
   function sample(){   // 一直记着最近 8 秒下载到了第几秒，用来估网速
     if(!cur)return;var e=A.currentTime+ahead(),now=Date.now(),l=rate[rate.length-1];
     if(l&&e<l[1]-0.5)rate=[];rate.push([now,e]);while(rate.length>2&&now-rate[0][0]>8000)rate.shift();
+    if(!buf&&now-tapAt<8000&&ahead()>=20)fastFill=true;
   }
   function slope(a,z){var dt=(z[0]-a[0])/1000;return dt>0?(z[1]-a[1])/dt:0;}
   function speed(){   // 每秒能下载几秒的歌；取整段和后半段里慢的那个，免得被开头一下子来的一批数据骗了
     var n=rate.length;if(n<2||rate[n-1][0]-rate[0][0]<2500)return -1;
     return Math.min(slope(rate[0],rate[n-1]),slope(rate[Math.floor(n/2)],rate[n-1]));
   }
+  function bufText(miniMode){
+    if(bufH>=0.5&&bufNeed>0)return (miniMode?'网络慢，缓冲 ':'缓冲 ')+Math.min(Math.round(bufH),Math.round(bufNeed))+'/'+Math.round(bufNeed)+' 秒'+(miniMode?'…':'');
+    return (miniMode?'网络慢，正在缓冲':'缓冲')+(bufPct>0?' '+bufPct+'%':'')+'…';
+  }
   function startBuf(){
-    if(buf||!want||!cur)return;
-    var t0=A.currentTime<0.5&&Date.now()-tapAt<3000?tapAt:Date.now();bufPct=0;
+    if(buf||!want||!cur||A.seeking)return;
+    var init=A.currentTime<=0.5,now0=Date.now(),d0=total(),h0=ahead();
+    var rest0=isFinite(d0)&&d0>0?Math.max(0,d0-(A.currentTime+h0)):1e9;
+    if(rest0<=1||h0>=(init?INIT_CUSHION:4))return;
+    Object.keys(pre).forEach(function(k){var o=pre[k];if(!o.url){if(o.ctl)o.ctl.abort();delete pre[k];}});   // 当前歌一卡顿，立刻停掉后台预缓存把网速全还给它
+    if(!init){stalls=now0-lastStallAt>45000?1:stalls+1;lastStallAt=now0;}
+    var t0=init&&now0-tapAt<3000?tapAt:now0;
+    lastGrowAt=now0;lastH=h0;bufH=h0;
+    var goal=init?INIT_CUSHION:(stalls>=2?REBUF_DEEP:REBUF_BASE);
+    bufNeed=isFinite(d0)&&d0>0?Math.min(goal,Math.max(1,rest0+h0)):goal;bufPct=0;
     buf=setInterval(function(){
+      if(!want||!cur){stopBuf();return;}
       var d=total(),h=ahead(),e=A.currentTime+h,now=Date.now(),g=speed(),waited=now-t0;
       var rest=isFinite(d)&&d>0?Math.max(0,d-e):1e9;
-      var ge=0.85*g,need=g<0?1e9:ge>=1?4:ge>0.02?Math.min(rest+h,(1/ge-1)*rest+3):1e9;   // 下载比播放慢时：缓冲要够撑到整首下载完
-      if(rest<=0.5||(h>=4&&h>=need)||(waited>=MAXWAIT&&h>=1)){stopBuf();go();paint();return;}
-      bufPct=Math.max(bufPct,Math.min(99,Math.round(Math.max(need<1e9?h/Math.max(4,need):0,waited/MAXWAIT)*100)));prog();
+      if(h>lastH+0.15){lastH=h;lastGrowAt=now;}
+      var target=isFinite(d)&&d>0?Math.min(goal,Math.max(1,rest+h)):goal;
+      bufH=h;bufNeed=target;
+      var fast=g>=0&&0.9*g>=1;
+      var ready=rest<=1||h>=target||(fast&&h>=(init?INIT_CUSHION:6));
+      var timedOut=init?(waited>=INIT_MAXWAIT&&h>=1.5):
+        ((waited>=REBUF_MAXWAIT&&h>=6)||(waited>=HARD_MAXWAIT&&h>=2)||(now-lastGrowAt>=STALL_DEAD&&h>=1.5));
+      if(ready||timedOut){stopBuf();go();paint();return;}
+      bufPct=Math.max(bufPct,Math.min(99,Math.round((target>0?h/target:0)*100)));prog();
     },400);
     A.pause();paint();
   }
-  function stopBuf(){if(buf){clearInterval(buf);buf=null;}clearTimeout(waitT);bufPct=-1;}
-  function prefetch(){   // 这一首已经全部下载好了：先把它存进手机，再趁空把下一首也下载好，换歌时不用等
+  function stopBuf(){if(buf){clearInterval(buf);buf=null;}clearTimeout(waitT);bufPct=-1;bufH=0;bufNeed=0;}
+  function prefetch(){   // 趁网速富裕或当前这首已播自缓存/缓冲完毕时，不重复下载当前歌，直接把下一首存进离线缓存；若当前歌余量变少立刻中止
     if(!cur||!want||!window.fetch||!window.URL||!URL.createObjectURL)return;
-    var d=total();if(!(d&&A.currentTime+ahead()>=d-1))return;   // 这一首还没下载完时不抢网速
-    var u=byId[cur]?urlOf(byId[cur]):'';
-    if(u&&boxOk&&!saved[u]&&!tried[u]&&A.getAttribute('src')===u){   // 刚从网上下载完的这首（一般直接从浏览器缓存里拿，不用再下载）
+    var u=byId[cur]?urlOf(byId[cur]):'',src=A.getAttribute('src')||'';
+    var isLocal=!!(u&&src&&src!==u),d=total(),h=ahead(),allBuf=!!(d&&A.currentTime+h>=d-1);
+    if(buf||(!isLocal&&!allBuf&&h<8)){
+      if(!isLocal&&!allBuf&&h<8)fastFill=false;
+      Object.keys(pre).forEach(function(k){var o=pre[k];if(!o.url){if(o.ctl)o.ctl.abort();delete pre[k];}});
+      return;
+    }
+    if(navigator.connection&&navigator.connection.saveData)return;
+    var g=speed(),ready=isLocal||allBuf||(stalls===0&&(g>=2||(fastFill&&h>=15)));
+    if(!ready)return;
+    if(allBuf&&u&&boxOk&&!saved[u]&&!tried[u]&&src===u){
       if(saving)return;saving=u;tried[u]=1;
-      fetch(u,{cache:'force-cache'}).then(function(r){if(!r.ok)throw 0;return r.blob();}).then(function(b){keep(u,b);},function(){})
-        .then(function(){saving='';prefetch();});
+      var done=function(){saving='';prefetch();};
+      try{
+        fetch(u,{cache:'only-if-cached',mode:'same-origin'}).then(function(r){if(!r.ok)throw 0;return r.blob();}).then(function(b){keep(u,b);},function(){}).then(done);
+      }catch(e){done();}
       return;
     }
     if(saving)return;
     var i=queue.indexOf(cur),nid=queue[i+1]||(loop?queue[0]:'');if(!nid||nid===cur||pre[nid]||!byId[nid])return;
-    var nu=urlOf(byId[nid]),o=pre[nid]={ctl:window.AbortController?new AbortController():null};
+    var nu=urlOf(byId[nid]);if(preErr[nu]&&!saved[nu])return;
+    var o=pre[nid]={ctl:window.AbortController?new AbortController():null};
     if(saved[nu])fromBox(nid,nu).catch(function(){if(pre[nid]===o)delete pre[nid];});
     else fetch(nu,o.ctl?{signal:o.ctl.signal}:{}).then(function(r){if(!r.ok)throw 0;return r.blob();})
-      .then(function(b){if(pre[nid]===o)o.url=URL.createObjectURL(b);keep(nu,b);}).catch(function(){if(pre[nid]===o)delete pre[nid];});
+      .then(function(b){if(pre[nid]===o)o.url=URL.createObjectURL(b);keep(nu,b);})
+      .catch(function(err){if(pre[nid]===o)delete pre[nid];if(!err||err.name!=='AbortError')preErr[nu]=1;});
     var ks=Object.keys(pre);   // 内存里最多留 3 首
     for(var k=0;k<ks.length&&Object.keys(pre).length>3;k++){var id=ks[k];if(id===cur||id===nid)continue;if(pre[id].url&&A.getAttribute('src')!==pre[id].url)URL.revokeObjectURL(pre[id].url);delete pre[id];}
   }
@@ -19681,7 +19713,7 @@ window.Q4Hub=(function(){
     if(i<0)i=queue.length-1;
     play(queue[i]);return true;
   }
-  function stop(){want=false;stopBuf();A.pause();cur='';A.removeAttribute('src');try{A.load();}catch(e){}paint();prog();}
+  function stop(){want=false;stopBuf();clearTimeout(retryT);retryT=null;A.pause();cur='';A.removeAttribute('src');try{A.load();}catch(e){}paint();prog();}
   function paint(){
     [].forEach.call(wrap.querySelectorAll('.msong'),function(it){
       var on=it.dataset.id===cur,pl=on&&want,x=byId[it.dataset.id]||{};it.classList.toggle('cur',on);it.classList.toggle('playing',pl);it.classList.toggle('buffering',on&&!!buf);
@@ -19692,7 +19724,7 @@ window.Q4Hub=(function(){
     if(cur)mini.querySelector('.mp-go').setAttribute('href','#music-'+cur);
     mini.hidden=!show;de.classList.toggle('mplay',show);
     if(cur){
-      var cx=byId[cur]||{};mini.querySelector('.mp-t').textContent=cx.title||'';var ms=mini.querySelector('.mp-s');ms.textContent=buf?'网络慢，正在缓冲'+(bufPct>0?' '+bufPct+'%':'')+'…':(cx.sub||'');ms.hidden=!buf&&!cx.sub;
+      var cx=byId[cur]||{};mini.querySelector('.mp-t').textContent=cx.title||'';var ms=mini.querySelector('.mp-s');ms.textContent=buf?bufText(true):(cx.sub||'');ms.hidden=!buf&&!cx.sub;
       var pp=mini.querySelector('.mp-pp');pp.textContent=want?'❚❚':'▶';pp.setAttribute('aria-label',want?'暂停':'继续播放');
       mini.classList.toggle('paused',!want);mini.classList.toggle('buffering',!!buf);
     }
@@ -19703,9 +19735,9 @@ window.Q4Hub=(function(){
   function prog(){
     var t=A.currentTime,d=total(),w='scaleX('+(cur&&d?Math.min(1,t/d):0).toFixed(4)+')';
     var it=cur&&cardOf(cur);
-    if(it){it.querySelector('.ms-pg b').style.transform=w;it.querySelector('.ms-tm').textContent=buf?'缓冲'+(bufPct>0?' '+bufPct+'%':'…'):mmss(t)+(d?' / '+mmss(d):'');}
+    if(it){it.querySelector('.ms-pg b').style.transform=w;it.querySelector('.ms-tm').textContent=buf?bufText(false):mmss(t)+(d?' / '+mmss(d):'');}
     mini.querySelector('.mp-pg b').style.transform=w;
-    if(buf){var ms=mini.querySelector('.mp-s');ms.textContent='网络慢，正在缓冲'+(bufPct>0?' '+bufPct+'%':'')+'…';ms.hidden=false;}
+    if(buf){var ms=mini.querySelector('.mp-s');ms.textContent=bufText(true);ms.hidden=false;}
   }
   function media(){
     if(!('mediaSession' in navigator)||!cur)return;
@@ -19716,24 +19748,38 @@ window.Q4Hub=(function(){
       navigator.mediaSession.setActionHandler('nexttrack',function(){next(1,true);});
     }catch(e){}
   }
-  A.addEventListener('play',paint);A.addEventListener('timeupdate',prog);
+  A.addEventListener('play',paint);A.addEventListener('timeupdate',function(){prog();prefetch();});
   A.addEventListener('pause',function(){if(A.paused&&!buf&&want&&!A.ended&&A.getAttribute('src')){want=false;}paint();});   // 被系统暂停（来电、别的声音）也算暂停
-  A.addEventListener('waiting',function(){   // 播到一半卡住：马上停下来缓冲；刚开始播：给它一秒钟
-    clearTimeout(waitT);if(!want||buf)return;
-    if(A.currentTime>0.5&&!A.seeking)startBuf();
-    else waitT=setTimeout(function(){if(want&&!buf&&A.readyState<3&&!A.seeking)startBuf();},900);
+  A.addEventListener('waiting',function(){   // 短暂抖动先等 0.8 秒看浏览器能否自己续上，真断粮再停下来多攒缓冲
+    clearTimeout(waitT);if(!want||buf||A.seeking)return;
+    var delay=A.currentTime>0.5?800:1000;
+    waitT=setTimeout(function(){if(want&&!buf&&A.readyState<3&&!A.seeking)startBuf();},delay);
   });
-  A.addEventListener('playing',function(){clearTimeout(waitT);unlocked=true;});
+  A.addEventListener('playing',function(){clearTimeout(waitT);unlocked=true;retryN=0;prog();});
   A.addEventListener('progress',prefetch);A.addEventListener('canplaythrough',prefetch);
   A.addEventListener('ended',function(){if(!next(1)){var it=cur&&cardOf(cur);if(it)it.querySelector('.ms-pg b').style.transform='scaleX(0)';}});
-  A.addEventListener('error',function(){if(cur&&A.getAttribute('src'))toast('《'+((byId[cur]||{}).title||'')+'》没有加载成功，请检查网络后再试。');});
+  A.addEventListener('error',function(){
+    var x=cur&&byId[cur],u=x?urlOf(x):'';
+    if(!cur||!u||A.getAttribute('src')!==u)return;
+    if(want&&A.currentTime>0.5&&retryN<2){   // 弱网偶发断流：自动从断点重试最多 2 次
+      var id=cur,at=A.currentTime;retryN++;clearTimeout(retryT);toast('网络波动，正在尝试续播（'+retryN+'/2）…');
+      retryT=setTimeout(function(){
+        if(!want||cur!==id)return;
+        stopBuf();A.src=u;
+        var restore=function(){A.removeEventListener('loadedmetadata',restore);if(cur===id&&at>0.5)try{A.currentTime=at;}catch(e){}};
+        A.addEventListener('loadedmetadata',restore);go();
+      },1500*retryN);
+      return;
+    }
+    toast('《'+((x||{}).title||'')+'》没有加载成功，请检查网络后再试。');
+  });
   page.addEventListener('click',function(e){
     var t=e.target,it=t.closest('.msong'),id=it&&it.dataset.id;
     var fl=t.closest('.mfold,.mf-back');   // 文件夹和“全部文件夹”：自己换网址（不让翻页动画接手，它不触发 hashchange）
     if(fl){e.preventDefault();var hh=fl.getAttribute('href');if(location.hash!==hh)location.hash=hh;else sync();return;}
     if(t.closest('[data-mplay]')&&id){if(id===cur&&want)hold();else{makeQueue(id);play(id);}return;}
     var bar=t.closest('.ms-pg');
-    if(bar&&id){if(id!==cur){makeQueue(id);play(id);return;}var tt=total();if(tt){var r=bar.getBoundingClientRect();A.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*tt;}return;}
+    if(bar&&id){if(id!==cur){makeQueue(id);play(id);return;}var tt=total();if(tt){stopBuf();rate=[];stalls=0;var r=bar.getBoundingClientRect();A.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*tt;if(want)go();}return;}
     if(t.closest('.ms-dl')&&inWx){e.preventDefault();toast('微信里不能直接下载：请点右上角「···」，选「在浏览器打开」，再点“⬇”。');return;}
     if(t.closest('[data-mall]')){if(cur&&want)hold();else if(cur)play(cur);else{makeQueue();if(queue.length)play(queue[0]);}
       var ci=cur&&cardOf(cur);if(ci){var r=ci.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight-80)ci.scrollIntoView({block:'center',behavior:'smooth'});}return;}
