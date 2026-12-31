@@ -228,8 +228,29 @@ var q4keep=(function(){
 
   /* ---------- 全季合集：路由 + 往季(2026 Q4)按需懒加载 + 双季度切换 ---------- */
   var home=document.getElementById('home'),cur=null,W=document.getElementById('welcome');
-  var T0=document.title;
-  var q264Done=false,q264P=null;
+  var T0=document.title;window.Q4HomeTitle=T0;
+  var q271P={},q271AllP=null,q264Done=false,q264P=null;
+  function ensureCur(lid){
+    var mp=window.Q4_CUR_MAP;if(!mp||!mp[lid])return Promise.resolve();
+    var mn=document.querySelector('#'+lid+' > .layout > main');
+    if(!mn||mn.dataset.ok==='1'||(mn.children.length>0&&!mn.querySelector('.q4load'))){if(mn)mn.dataset.ok='1';return Promise.resolve();}
+    if(!q271P[lid]){
+      q271P[lid]=q4keep.get(mp[lid],'text').then(function(txt){
+        mn.innerHTML=txt;mn.dataset.ok='1';
+        try{window.dispatchEvent(new CustomEvent('q4:hydrate',{detail:lid}));}catch(e){}
+      }).catch(function(e){delete q271P[lid];throw e;});
+    }
+    return q271P[lid];
+  }
+  function ensureAllCur(){
+    var mp=window.Q4_CUR_MAP;if(!mp)return Promise.resolve();
+    var ids=Object.keys(mp).filter(function(id){var mn=document.querySelector('#'+id+' > .layout > main');return mn&&mn.dataset.ok!=='1'&&!(mn.children.length>0&&!mn.querySelector('.q4load'));});
+    if(!ids.length)return Promise.resolve();
+    if(q271AllP)return q271AllP;
+    q271AllP=Promise.all(ids.map(function(id){return ensureCur(id).catch(function(){});})).then(function(){q271AllP=null;});
+    return q271AllP;
+  }
+  window.Q4EnsureCur=ensureCur;window.Q4EnsureAllCur=ensureAllCur;
   function ensureQ4(){
     if(q264Done||!window.Q4_LAZY_Q264)return Promise.resolve();
     var m0=document.querySelector('#l0 > .layout > main');
@@ -269,6 +290,21 @@ var q4keep=(function(){
     // 独立网页的问题彩蛋（#qa3 等）在浮层里打开，下面垫着问题彩蛋列表；健康栏目的文章（#h1 等）下面垫着健康列表
     var ext=m&&!document.getElementById(m[1])&&document.querySelector('a[data-art="'+m[1]+'"][href$=".html"]');
     var want=(m&&document.getElementById(m[1]))||(ext&&document.getElementById(/^h\d/.test(m[1])?'health':'qa'))||home;
+    if(want&&want.dataset&&want.dataset.q==='q271'&&window.Q4_CUR_MAP&&window.Q4_CUR_MAP[want.id]){
+      var mn1=want.querySelector(':scope > .layout > main');
+      if(mn1&&mn1.dataset.ok!=='1'&&!(mn1.children.length>0&&!mn1.querySelector('.q4load'))){
+        mn1.innerHTML='<p class="q4load">正在加载本课内容……</p>';
+        ensureCur(want.id).then(function(){
+          var t2=(m&&h!==m[1])?document.getElementById(h):null;
+          if(t2)t2.scrollIntoView();else window.scrollTo(0,0);
+          var nMatch=/^q271l(\d+)$/.exec(want.id);
+          if(nMatch){var nx='q271l'+(+nMatch[1]+1);if(window.Q4_CUR_MAP[nx])setTimeout(function(){if(!window.__q4tovBusy)ensureCur(nx).catch(function(){});},1800);}
+        },function(){mn1.innerHTML='<p class="q4load">网络有点慢，加载失败。<a href="" onclick="location.reload();return false" style="color:var(--gold)">点此重试</a></p>';});
+      }else{
+        var nm=/^q271l(\d+)$/.exec(want.id);
+        if(nm){var nx2='q271l'+(+nm[1]+1);if(window.Q4_CUR_MAP[nx2])setTimeout(function(){if(!window.__q4tovBusy)ensureCur(nx2).catch(function(){});},2200);}
+      }
+    }
     if(want&&want.dataset&&want.dataset.q==='q264'&&!q264Done&&window.Q4_LAZY_Q264){
       var mn=want.querySelector(':scope > .layout > main');
       if(mn&&!mn.children.length){
@@ -285,7 +321,8 @@ var q4keep=(function(){
       return;
     }
     var first=!cur,t=(m&&h!==m[1])?document.getElementById(h):null;
-    document.title=(want.dataset&&want.dataset.title)||T0;
+    var wShowing=W&&!W.hidden&&!W.classList.contains('leaving');
+    if(!wShowing)document.title=(want.dataset&&want.dataset.title)||T0;
     var de=document.documentElement,go=function(){ if(t){t.scrollIntoView();}else{window.scrollTo(0,0);} };
     var swap=function(){
       [home].concat([].slice.call(document.querySelectorAll('.lesson'))).forEach(function(x){x.classList.remove('show');});
@@ -400,12 +437,16 @@ var q4keep=(function(){
   function said(){try{window.dispatchEvent(new Event('q4:welcome'));}catch(e){}}
   function open(){fill();var fade=document.documentElement.classList.contains('ready')&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);   // 刚打开网站时不淡入，之后每次回首页都淡入
     if(fade)W.classList.add('entering');W.hidden=false;W.classList.remove('leaving');document.documentElement.classList.add('wopen');W.scrollTop=0;
+    if(window.Q4HomeTitle)document.title=window.Q4HomeTitle;
     if(fade)requestAnimationFrame(function(){requestAnimationFrame(function(){W.classList.remove('entering');});});   // 排好版、画出第一帧后再淡入
     setTimeout(function(){W.focus({preventScroll:true});},60);said();}
   function close(toHome){
     W.classList.add('leaving');document.documentElement.classList.remove('wopen');said();
+    var target=toHome?home:cur;if(target&&target.dataset&&target.dataset.title)document.title=target.dataset.title;
     setTimeout(function(){if(W.classList.contains('leaving'))W.hidden=true;},460);
   }
+  window.addEventListener('q4:hydrate',function(){if(W&&!W.hidden&&!W.classList.contains('leaving'))fill();});
+  if(window.Q4_CUR_MAP&&D.no){var todayLid=CUR_PRE+D.no;setTimeout(function(){if(!window.__q4tovBusy)ensureCur(todayLid).catch(function(){});},2200);}
   W.addEventListener('click',function(e){
     var a=e.target.closest('a[href^="#"]');
     if(a){var h=a.getAttribute('href');close(h==='#home');if(location.hash===h)e.preventDefault();return;}
@@ -597,10 +638,22 @@ var q4keep=(function(){
   var curRef=null;
   document.addEventListener('click',function(e){if(!e.target.closest('[data-bopen]')||!curRef)return;e.preventDefault();var x=pop.querySelector('[data-bclose]');if(x)x.click();   // 在圣经中打开（2026-10-26）：整章看上下文
     location.hash='bible-'+(curRef.b+1)+'.'+curRef.vs[0][0]+'.'+curRef.vs[0][1];});
-  var DATA=null,card=pop.querySelector('.bpop-card'),body=pop.querySelector('.bpop-body'),ttl=pop.querySelector('#bpop-t'),
+  var DATA=null,BMETA=null,BBOOKS={},BMETA_P=null,BBOOK_P={},card=pop.querySelector('.bpop-card'),body=pop.querySelector('.bpop-body'),ttl=pop.querySelector('#bpop-t'),
       tabs=[].slice.call(pop.querySelectorAll('.bpop-tabs button')),last=null,closing=null,de=document.documentElement;
-  function data(){if(!DATA&&!src.dataset.src)DATA=JSON.parse(src.textContent);return DATA;}
-  // 在线版：经文数据是单独的文件，页面显示后在空闲时预取，点经文时若未到就先显示“加载中”
+  var splitMode=!!(src.dataset.meta&&window.Q4_BVMAP);
+  function data(){
+    if(DATA)return DATA;
+    if(!splitMode&&!src.dataset.src){DATA=JSON.parse(src.textContent);return DATA;}
+    if(splitMode&&BMETA)return {b:BMETA.b,x:BMETA.x,v:BBOOKS};
+    return null;
+  }
+  function loadSplitBook(bookIdx,onDone,onErr){
+    var bk=String(bookIdx),bvUrl=window.Q4_BVMAP[bk];
+    if(!BMETA_P)BMETA_P=q4keep.get(src.dataset.meta,'text').then(function(t){BMETA=JSON.parse(t);}).catch(function(e){BMETA_P=null;throw e;});
+    var bp=bvUrl?(BBOOK_P[bk]||(BBOOK_P[bk]=q4keep.get(bvUrl,'text').then(function(t){var j=JSON.parse(t);for(var k in j)BBOOKS[k]=j[k];}).catch(function(e){delete BBOOK_P[bk];throw e;}))):Promise.resolve();
+    Promise.all([BMETA_P,bp]).then(onDone,onErr);
+  }
+  // 兼容旧模式（整包 bdata data-src）；拆分模式只在点开某一节经文时按书卷拉取（~85 KB gzip 替代 1.14 MB gzip）
   var waiting=null,fetching=null;
   function fetchData(){
     if(DATA||fetching||!src.dataset.src)return;
@@ -608,9 +661,9 @@ var q4keep=(function(){
       DATA=j; if(waiting&&!pop.hidden)build(parse(waiting.dataset.v)); waiting=null;
     }).catch(function(){fetching=null; if(waiting&&!pop.hidden)body.innerHTML='<p class="bload">经文加载失败，请检查网络后再点一次。</p>'; waiting=null;});
   }
-  // 经文数据有 2.6 MB：网页打开 10 秒后再在后台下载，不和打开网页抢网速；若正在打开彩蛋/健康专题页就让路；已经存在手机里的，马上就读
   function armFetch(ms){setTimeout(function(){if(window.__q4tovBusy){armFetch(2500);return;}fetchData();},ms);}
   if(src.dataset.src)q4keep.has(src.dataset.src).then(function(y){armFetch(y?1500:10000);},function(){armFetch(10000);});
+  else if(splitMode)q4keep.has(src.dataset.meta).then(function(y){if(y)loadSplitBook(0,function(){},function(){});},function(){});
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function parse(code){
     var p=code.split('|'),b=+p[0],vs=p[1].split(';').map(function(x){var q=x.split('.');return [+q[0],+q[1]];});
@@ -650,8 +703,17 @@ var q4keep=(function(){
   function setTab(k){tabs.forEach(function(t){t.classList.toggle('on',t.dataset.sec===k);});}
   function open(el){
     if(closing){clearTimeout(closing);closing=null;}
-    curRef=parse(el.dataset.v);
-    if(data())build(parse(el.dataset.v));
+    var parsed=parse(el.dataset.v);
+    curRef=parsed;
+    if(splitMode){
+      var ready=BMETA&&(!window.Q4_BVMAP[String(parsed.b)]||BBOOKS[parsed.b+'.'+parsed.vs[0][0]+'.'+parsed.vs[0][1]]);
+      if(ready)build(parsed);
+      else{
+        ttl.textContent='经文';body.innerHTML='<p class="bload">经文加载中……</p>';waiting=el;
+        loadSplitBook(parsed.b,function(){if(waiting===el&&!pop.hidden)build(parsed);if(waiting===el)waiting=null;},
+          function(){if(waiting===el&&!pop.hidden)body.innerHTML='<p class="bload">经文加载失败，请检查网络后再点一次。</p>';if(waiting===el)waiting=null;});
+      }
+    }else if(data())build(parsed);
     else{ttl.textContent='经文';body.innerHTML='<p class="bload">经文加载中……</p>';waiting=el;fetchData();}
     last=el;
     pop.hidden=false; de.classList.add('bopen');
@@ -1522,7 +1584,14 @@ window.Q4Hub=(function(){
     var d=x.el.closest('details');if(d)d.open=true;
     jump(w.a,x.el);
   });
-  function openSearch(){open(SS);var q=SS.querySelector('.sr-q');if(!q.value&&get('lastq'))q.value=get('lastq');setTimeout(function(){q.focus();if(q.value)q.select();},80);}
+  function openSearch(){
+    open(SS);var q=SS.querySelector('.sr-q');if(!q.value&&get('lastq'))q.value=get('lastq');setTimeout(function(){q.focus();if(q.value)q.select();},80);
+    if(window.Q4EnsureAllCur){
+      var n=SS.querySelector('.sr-n'),had=!q.value;
+      if(had)n.textContent='正在载入全季 13 课搜索索引……';
+      window.Q4EnsureAllCur().then(function(){if(q.value.trim().length>=1)search(q.value);else if(had)n.textContent='';});
+    }
+  }
   window.Q4Tools={search:openSearch,sheet:sheet,open:open,close:close};
 
   /* ===== 朗读：优先播放预先录好的自然人声（微信里也能听）；没有录音的部分用手机自带的语音 ===== */
@@ -3017,11 +3086,20 @@ window.Q4Hub=(function(){
     Promise.all(list.map(function(f){return q4keep.get(f[2],'buf').then(function(b){var ff=new FontFace(f[0],b,{weight:f[1],style:'normal',display:'swap'});return ff.load();});}))
       .then(function(fs){fs.forEach(function(f){document.fonts.add(f);});d.classList.add('wf');},function(){list.forEach(function(f){q4keep.del(f[2]);});css();});   // 存坏了：删掉，下次重新下载
   }
+  document.addEventListener('click',function(e){if(e.target.closest('[data-print]'))window.print();});
   if(!list.length)setTimeout(function(){d.classList.add('wf');},2500);
   else{
     Promise.all(list.map(function(f){return q4keep.has(f[2]);})).then(function(h){setTimeout(load,h.every(Boolean)?0:2500);},function(){setTimeout(load,2500);});
     var bd=document.getElementById('bdata');
-    setTimeout(function(){q4keep.prune(list.map(function(f){return f[2];}).concat(bd&&bd.dataset.src?[bd.dataset.src]:[]));},20000);
+    setTimeout(function(){
+      var keep=list.map(function(f){return f[2];});
+      if(bd&&bd.dataset.src)keep.push(bd.dataset.src);
+      if(bd&&bd.dataset.meta)keep.push(bd.dataset.meta);
+      if(window.Q4_BVMAP)for(var bk in window.Q4_BVMAP)keep.push(window.Q4_BVMAP[bk]);
+      if(window.Q4_CUR_MAP)for(var lid in window.Q4_CUR_MAP)keep.push(window.Q4_CUR_MAP[lid]);
+      if(window.Q4_LAZY_Q264)keep.push(window.Q4_LAZY_Q264);
+      q4keep.prune(keep);
+    },20000);
   }
   if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='127.0.0.1'||location.hostname==='localhost')){
     setTimeout(function(){

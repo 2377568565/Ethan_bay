@@ -1,0 +1,25 @@
+{
+  "name": "黎明的光 · 安息日学研读",
+  "short_name": "黎明的光",
+  "description": "安息日学2027年第1季《重大的启示预言》与2026年第4季《预言的恩赐》逐日研读、圣经原典、问题彩蛋、健康与音乐。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0B1222",
+  "theme_color": "#0B1222",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "site/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "site/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

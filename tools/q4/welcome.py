@@ -137,6 +137,16 @@ def welcome_html(titles, ui):
   </nav>
   <div class="wnews" hidden></div>
   <p class="wresume" hidden></p>
+  <details class="wstart fold">
+    <summary><span class="ws-k">✦ 第一次来？</span><span class="ws-t">从这 3 篇入门开始</span>{ui['down']}</summary>
+    <p class="ws-sub">如果觉得《但以理书》《启示录》有点深，可以先读这 3 篇最常被问到的问题：</p>
+    <div class="ws-list">
+      <a class="ws-it" href="trust.html" data-art="qa19" data-title="圣经可信吗？会不会是后人编的？"><span class="ws-no">No.18</span><span class="ws-q">圣经可信吗？会不会是后人编的？</span><span class="ws-go" aria-hidden="true">→</span></a>
+      <a class="ws-it" href="pain.html" data-art="qa17" data-title="一个好上帝，为什么允许苦难？"><span class="ws-no">No.16</span><span class="ws-q">一个好上帝，为什么允许苦难？</span><span class="ws-go" aria-hidden="true">→</span></a>
+      <a class="ws-it" href="faiths.html" data-art="qa34" data-title="宗教这么多，为什么偏偏是耶稣？"><span class="ws-no">No.33</span><span class="ws-q">宗教这么多，为什么偏偏是耶稣？</span><span class="ws-go" aria-hidden="true">→</span></a>
+    </div>
+    <p class="ws-more"><a href="#qa">查看全部 {ui['nqa']} 篇问题彩蛋 →</a></p>
+  </details>
   <div class="wcard wprog">
     <p class="wk"><span>本周研读</span><b class="wmin"></b></p>
     <p class="wstars" aria-hidden="true">{stars}</p>

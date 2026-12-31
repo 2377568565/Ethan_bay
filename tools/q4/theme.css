@@ -1268,3 +1268,39 @@ body:not(.combined) .hl-toast{bottom:24px}
 @media (max-height:700px){.qn-hd{padding:14px 18px 12px}.qn-lamb,.qn-lamb svg{width:36px;height:36px}.qn-lamb{margin-bottom:4px}.qn-hd h3{margin-top:4px}}
 @media (max-width:359.98px){.qn-hd h3{font-size:1.16rem}.qn-it{gap:10px;padding:12px 10px}.qn-no{width:46px}.qn-list{padding:12px 10px 6px}}
 @media (prefers-reduced-motion:reduce){.qn-bg,.qn-card{transition:none}.qnew.on .qn-it{animation:none}.qn-it:active{transform:none}}
+
+/* ===== 2026-12-31：首页“第一次来？”入门卡 + 顶栏“讲义”打印按钮 + A4 单课讲义打印样式 ===== */
+.wstart{margin:14px 0 0;padding:0 16px;border-radius:18px;background:var(--surface);border:1px solid var(--rule);box-shadow:var(--shadow)}
+.wstart>summary{display:flex;align-items:center;gap:8px;min-height:48px;padding:10px 0;list-style:none;cursor:pointer;font-size:.9rem}
+.wstart>summary::-webkit-details-marker{display:none}
+.wstart .ws-k{flex:none;font-size:.72rem;font-weight:700;letter-spacing:.06em;padding:2px 8px;border-radius:999px;background:var(--gold-soft);color:var(--gold)}
+.wstart .ws-t{font-weight:700;color:var(--ink)}
+.wstart>summary .ic{margin-left:auto;width:18px;height:18px;color:var(--muted);transition:transform .24s var(--ease)}
+.wstart[open]>summary .ic{transform:rotate(180deg)}
+.wstart .ws-sub{margin:0 0 10px;font-size:.82rem;line-height:1.6;color:var(--muted)}
+.wstart .ws-list{display:grid;gap:8px}
+.wstart .ws-it{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--paper);border:1px solid var(--rule);text-decoration:none;color:var(--ink);transition:transform .2s var(--ease)}
+.wstart .ws-it:active{transform:scale(.99)}
+.wstart .ws-no{flex:none;font-size:.72rem;font-weight:700;color:var(--gold);background:var(--gold-soft);padding:2px 7px;border-radius:8px;font-variant-numeric:tabular-nums}
+.wstart .ws-q{flex:1;min-width:0;font-size:.9rem;font-weight:600;line-height:1.45}
+.wstart .ws-go{flex:none;color:var(--gold);font-weight:700}
+.wstart .ws-more{margin:10px 0 14px;text-align:right;font-size:.82rem}
+.wstart .ws-more a{color:var(--gold);text-decoration:none;font-weight:600}
+
+.nb-pr{display:none;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;border:0;background:none;color:var(--ink-2);cursor:pointer;transition:background .2s}
+.nb-pr .ic{width:18px;height:18px}
+.combined .nb-pr{display:inline-grid}
+.nb-pr:hover{background:var(--surface-2)}
+@media (min-width:1024px){
+  .combined .nb-pr{display:inline-flex;align-items:center;gap:5px;width:auto;height:38px;padding:0 13px;border-radius:999px;border:1px solid var(--rule);background:var(--surface);font:650 .86rem/1 var(--sans);color:var(--ink-2)}
+  html.present .nb-pr{display:none}
+}
+@media print{
+  .combined .side,.combined .tabbar,.combined .lbar,.combined .nav,.combined .lnext,.combined .home,.combined .welcome,.combined .qnew,.combined .nb-pr,.combined .bshare,.qchip{display:none!important}
+  .combined .lesson{display:none!important}
+  .combined .lesson.show{display:block!important;padding:0!important;margin:0!important;max-width:none!important}
+  .combined .layout{display:block!important;max-width:none!important;margin:0!important}
+  .combined main{padding:0!important;max-width:none!important}
+  .qfig,.pairs li.pcard,.kxx{break-inside:avoid;box-shadow:none!important}
+  body,.page{background:#fff!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

@@ -123,6 +123,7 @@ def modernize(frag, n, title, share=True):
     bar = (f'<div class="lbar" data-part="yw"><a class="nb-back" href="#home" aria-label="返回学课目录">{I_LEFT}</a>'
            f'<button class="nb-t" type="button" data-picker aria-label="切换课次">{no_html}<span class="nb-tt">{title}</span>{I_DOWN}</button>'
            f'<span class="nb-sp"></span>{seg}'
+           f'<button class="nb-pr" type="button" data-print aria-label="打印或保存本课讲义">{I_PRINT}<span>讲义</span></button>'
            f'<button class="nb-pres" type="button" data-present aria-label="投屏模式（P）">{I_SCREEN}<span>投屏</span></button>'
            f'<button class="nb-aa" type="button" data-rsettings aria-label="字号与外观">{AA}</button></div>')
     # 电脑左栏的课首：课次、日期、存心节
@@ -393,6 +394,23 @@ def shell(title, desc, body, combined):
              "try{var d=document.documentElement,f=localStorage.getItem('q4:fs'),t=localStorage.getItem('q4:theme');"
              "if(f)d.style.setProperty('--fs',f);if(t==='light'||t==='dark')d.setAttribute('data-theme',t);}catch(e){}"
              + ("setTimeout(function(){document.documentElement.classList.add('ready');},25000);" if combined else '') + "</script>")
+    meta_ext = ''
+    if combined:
+        meta_ext = (f'\n<link rel="canonical" href="{ONLINE}">'
+                    '\n<link rel="icon" type="image/svg+xml" href="site/brand/favicon.svg">'
+                    '\n<link rel="icon" type="image/png" sizes="32x32" href="site/brand/favicon-32.png">'
+                    '\n<link rel="apple-touch-icon" sizes="180x180" href="site/brand/apple-touch-icon.png">'
+                    '\n<link rel="manifest" href="manifest.webmanifest">'
+                    '\n<meta property="og:type" content="website">'
+                    '\n<meta property="og:locale" content="zh_CN">'
+                    '\n<meta property="og:site_name" content="黎明的光 · 安息日学">'
+                    f'\n<meta property="og:title" content="{html.escape(title, quote=True)}">'
+                    f'\n<meta property="og:description" content="{html.escape(desc, quote=True)}">'
+                    f'\n<meta property="og:url" content="{ONLINE}">'
+                    f'\n<meta property="og:image" content="{ONLINE}site/brand/og-cover.png">'
+                    '\n<meta property="og:image:width" content="1200">'
+                    '\n<meta property="og:image:height" content="630">'
+                    '\n<meta name="twitter:card" content="summary_large_image">')
     return f'''<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -400,7 +418,7 @@ def shell(title, desc, body, combined):
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="{desc}">
 <meta name="theme-color" content="#0B1222">
-<title>{title}</title>
+<title>{title}</title>{meta_ext}
 {early}
 <style>
 /*FONTS*/
@@ -495,6 +513,7 @@ I_SEARCH = ic('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>')
 I_LEFT = ic('<path d="M15 5 8 12l7 7"/>')
 I_DOWN = ic('<path d="m6 9 6 6 6-6"/>')
 I_RIGHT = ic('<path d="M5 12h14m-6-6 6 6-6 6"/>')
+I_PRINT = ic('<path d="M7 9V4h10v5M6 17H4.5A1.5 1.5 0 0 1 3 15.5v-5A1.5 1.5 0 0 1 4.5 9h15a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H18"/><rect x="7" y="14" width="10" height="6" rx="1"/>')
 I_SCREEN = ic('<rect x="3" y="4.5" width="18" height="12" rx="1.5"/><path d="M12 16.5v3.5M8 20h8"/>')
 I_DAWN = ic('<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 7V4.5M6.3 10.3 4.6 8.6M17.7 10.3l1.7-1.7M3.5 14.5h1.8M18.7 14.5h1.8"/>')
 I_REFRESH = ic('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>')
@@ -907,12 +926,40 @@ def bible_page():
 
 Q271_INTRO_GIST = '启示预言不是拿来吓唬人的末日预告，而是天父拉开帘幕，叫儿女在世道动荡时定睛仰望已经得胜、必要再来的救主耶稣。'
 
+# 2027 Q1《重大的启示预言》对应延伸阅读（挂载已有精选问题彩蛋，不干扰正文）
+Q271_QA_LINKS = [
+    (1, 'sun', 'qa19'),   # 圣经可信吗？
+    (2, 'thu', 'qa7'),    # 谁改了安息日？
+    (3, 'tue', 'qa28'),   # 1844年，天上发生了什么？
+    (4, 'thu', 'qa28'),
+    (5, 'thu', 'qa28'),
+    (6, 'wed', 'qa32'),   # “我原谅你”，为什么要用血来写？
+    (7, 'wed', 'qa12'),   # “我必快来”，为什么两千年了还没来？
+    (8, 'thu', 'qa29'),   # 旧约律法，哪些还要守？
+    (9, 'wed', 'qa27'),   # 666和兽的印记，到底是什么？
+    (10, 'thu', 'qa27'),
+    (11, 'wed', 'qa7'),   # 谁改了安息日？
+    (12, 'tue', 'qa6'),   # 根据圣经，人死了去哪里？
+    (12, 'thu', 'qa33'),  # 永远住在天上，会不会很无聊？
+    (13, 'wed', 'qa9'),   # 我还会犯罪，能得救吗？
+    (13, 'thu', 'qa13'),  # 要“完全”才能见主吗？
+]
+
 def build_combined(nos):
     render_q271, intro_q271, gen_yw_ss, load_q271 = _load_q271_tools()
     # --- 1) 2027年第1季《重大的启示预言》（当前季：q271l0..q271l13） ---
     q271_mods = {}; q271_frags = {}
     for no in nos:
         mod = load_q271(no); q271_mods[no] = mod; q271_frags[no] = prefix(render_q271.render_lesson(mod), no, 'q271l')
+    qa_by_id = {it['id']: it for it in qa_data.ITEMS}
+    for n, dy, qid in Q271_QA_LINKS:
+        it = qa_by_id.get(qid)
+        if not it or n not in q271_frags:
+            continue
+        i = q271_frags[n].find(f'id="q271l{n}-{dy}"'); j = q271_frags[n].find('</header>', i)
+        if i >= 0 and j > i:
+            link = f'href="{it["url"]}" data-art="{it["id"]}" data-title="{html.escape(it["q"], quote=True)}"' if it.get('url') else f'href="#{it["id"]}"'
+            q271_frags[n] = q271_frags[n][:j] + f'  <p class="qchip"><a {link}>✦ 延伸深读 · 问题彩蛋：{it["q"]}</a></p>\n  ' + q271_frags[n][j:]
     q271_titles = {0: '本季导言', **{n: q271_mods[n].L['title'] for n in nos}}
     q271_frags[0] = prefix(intro_q271.render_intro(gen_yw_ss.build_intro_article(), render_q271.fmt), 0, 'q271l').replace('#q271l0-NEXTLESSON', '#q271l1')
 
