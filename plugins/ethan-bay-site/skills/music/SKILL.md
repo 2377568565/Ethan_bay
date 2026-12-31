@@ -12,13 +12,13 @@ description: 网站“♪ 音乐”栏目的加歌、建文件夹、改曲名和
   |---|---|---|---|
   | worship | 英文敬拜与圣诗 | 82 | 用户本机 MUSIC 文件夹里的歌，OGG Opus 约 70 kbps |
   | new-2026-10 | 2026年10月 新收录 | 1 | 《My Redeemer Is Faithful and True》，用户上传的 Opus 138 kbps 原样 |
-  | hymns-of-grace | 小小恩典圣诗 · Hymns Of Grace | 23 | release 标签 `Little_Hymns_Of_Grace`，约 138 kbps；底部注明版权来自 YouTube https://www.youtube.com/@hymnsofgrace（`credit`、`curl`） |
+  | hymns-of-grace | 小小恩典圣诗 · Hymns Of Grace | 23 | release 标签 `Little_Hymns_Of_Grace`，约 65 kbps（2026-12-31 按用户要求从 138 kbps 轻压为流畅版）；底部注明版权来自 YouTube https://www.youtube.com/@hymnsofgrace（`credit`、`curl`） |
 - 每首：`id`、`title`（英文曲名）、`sub`（中文名）、`intro`（一小段介绍，可选）、`file`、`dur`（秒）、`folder`、`type`、可选 `alt`（备用文件）。
 - 中文名和介绍在 `music/names.json`（键是整理后的英文曲名，不分大小写），收歌时自动套用；可以直接改。
 - **待办**：《Facing A Task Unfinished》在 release 里没传完整（下载 404），要用户重新上传；它的中文名和介绍已经写在 names.json。
 
 ## 用户定下的规矩
-- 格式用 **OGG（Opus）**，用户试听后认定比 AAC 好一档；AAC 已删除。Hymns of Grace 保持约 138 kbps。
+- 格式用 **OGG（Opus）**，用户试听后认定比 AAC 好一档；AAC 已删除。全部文件夹统一约 65–71 kbps（优先保证国内手机流畅播放与 Pages 容量）。
 - 音量：统一音量用 `loudnorm=I=-16:TP=-1.5:LRA=11`（`music_import.py` 的 `LOUD`）。曾经调到 -11 LUFS 加限幅，用户觉得“忽高忽低”，已改回，**不要再调大**。
   手机上声音偏小是手机音量的问题，可以这样解释。
 - 换格式或改文件名时**不要马上删旧文件**：微信会缓存旧网页（至少 10 分钟），旧网页还会去找旧文件，删了就“没有加载成功”。用户确认新网页没问题后再删。
